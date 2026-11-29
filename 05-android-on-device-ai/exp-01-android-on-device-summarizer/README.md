@@ -70,14 +70,14 @@ cd 05-android-on-device-ai/exp-01-android-on-device-summarizer
 
 ### Observed Test Scope
 - `./gradlew testDebugUnitTest --console=plain` — `BUILD SUCCESSFUL` with zero Kotlin warnings (`compileSdk 36`, `minSdk 26`, `com.google.mlkit:genai-prompt:1.0.0-beta5`).
-- JVM Unit Tests: `6` passed (`HybridSummarizerUseCaseTest`: 4 tests; `MainScreenViewModelTest`: 2 tests), verifying `AVAILABLE` -> on-device routing, `DOWNLOADABLE` -> Flow progress, `UNAVAILABLE` + privacy gate -> offline extractive fallback, cloud fallback recovery, and `.close()` on `onCleared()`. Physical AICore device execution was not run in this environment.
+- JVM Unit Tests: `7` passed (`BffCloudFallbackAdapterTest`: 1 test verifying `POST /v1/summarize` + `X-Correlation-ID` against an embedded local HTTP server; `HybridSummarizerUseCaseTest`: 4 tests; `MainScreenViewModelTest`: 2 tests). Physical AICore device execution was not run in this environment.
 
 ---
 
 ## 7. Limitations, Security & Known Issues
 
-- **Demo cloud adapter:** `DemoCloudFallbackAdapter` is a local placeholder illustrating the Clean Architecture port boundary; wiring it via Ktor/Retrofit to a live Python AI BFF belongs to the Month 6 capstone.
-- **No instrumented AICore device run in CI:** Unit tests verify routing, Flow download state, privacy policies, and `.close()` cleanup via fakes on JVM; physical Gemini Nano inference must be verified on supported Pixel/Android AICore hardware.
+- **Emulator host routing:** `HttpBffCloudFallbackAdapter` defaults to `http://10.0.2.2:8000` (Android Emulator -> host `poc-01-field-ops-ai-bff` server) and degrades gracefully to `OFFLINE_EXTRACTIVE_FALLBACK` when the BFF is unreachable.
+- **No instrumented AICore device run in CI:** Unit tests verify routing, Flow download state, privacy policies, BFF HTTP serialization, and `.close()` cleanup via fakes/local server on JVM; physical Gemini Nano inference must be verified on supported Pixel/Android AICore hardware.
 
 ---
 

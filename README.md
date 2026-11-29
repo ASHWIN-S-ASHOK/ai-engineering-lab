@@ -47,14 +47,14 @@ Folders are created progressively as experiments begin (no empty placeholder dir
 | Android On-Device AI | [`05-android-on-device-ai/`](./05-android-on-device-ai/) | Gemini Nano / AICore, ML Kit GenAI, on-device vs. cloud routing, offline & privacy | Active |
 | AI System Architecture | [`06-ai-system-architecture/`](./06-ai-system-architecture/) | Reference architectures, ADRs, OWASP LLM security, cost/latency/reliability analysis | Active |
 | System Diagrams | [`architecture/`](./architecture/) | Cross-project system, data-flow, and deployment diagrams (Mermaid) | Active |
-| Notes & Templates | [`docs/`](./docs/) | Learning notes, technical investigations, and standard templates | Active |
-| Visual Assets | `assets/` | Architecture exports and demo captures (added only when valuable) | Planned |
+| Notes & Templates | [`docs/`](./docs/) | Cross-track learning notes, conventions, and standard templates | Active |
 
 ---
 
 ## Repository Navigation
 
 - [6-Month Learning & Implementation Roadmap](./ROADMAP.md) — Phased plan, milestones, and review checkpoints.
+- [Cross-Track Learning Notes](./docs/learning-notes.md) — Synthesized engineering takeaways from Android/Kotlin to Python/AI systems.
 - [Engineering & Project Conventions](./docs/conventions.md) — Python style, project layout, testing, security, and Git standards.
 - [Experiment / Project README Template](./docs/templates/project-readme-template.md) — Standard 12-point structure used for every lab entry.
 - [Architecture Decision Record (ADR) Template](./docs/templates/adr-template.md) — Template for documenting technology selections and trade-offs.
@@ -71,7 +71,8 @@ Folders are created progressively as experiments begin (no empty placeholder dir
 - **Proof of Concept — [Grounded RAG with Hybrid Retrieval, Citations & Evals](./03-rag-systems/exp-02-grounded-rag-with-citations-and-evals/README.md):** SQLite `FTS5` BM25 + NumPy cosine via RRF, programmatic citation verification, abstention on missing evidence, and dense-vs-hybrid evals (`9` offline `pytest` cases + optional `--live` mode).
 - **Experiment — [Bounded Multi-Provider Tool-Calling Router](./04-ai-agents/exp-01-tool-calling-router/README.md):** Allow-listed `ToolRegistry` with Pydantic validation, multi-turn Gemini/OpenAI/Anthropic/Ollama tool adapters, `max_steps` cap, and audit traces (`11` offline `pytest` cases + optional `--live` mode).
 - **Proof of Concept — [Bounded Agent with Human-in-the-Loop Approval Gate](./04-ai-agents/exp-02-bounded-agent-with-human-approval/README.md):** Risk-tiered tools, serializable pause/resume state machine, `MAX_REFUND_USD` policy checks, and prompt-injection defense (`8` offline `pytest` cases + interactive `--live` mode).
-- **Experiment — [Android On-Device GenAI Summarizer (Kotlin / Compose)](./05-android-on-device-ai/exp-01-android-on-device-summarizer/README.md):** Clean Architecture + MVVM integration of `com.google.mlkit:genai-prompt` with `FeatureStatus` checks, `Flow` download progress, privacy-gated cloud fallback, and offline fallback (`6` JVM unit tests via `./gradlew testDebugUnitTest`).
+- **Experiment — [Android On-Device GenAI Summarizer (Kotlin / Compose)](./05-android-on-device-ai/exp-01-android-on-device-summarizer/README.md):** Clean Architecture + MVVM integration of `com.google.mlkit:genai-prompt` with `FeatureStatus` checks, `Flow` download progress, `HttpBffCloudFallbackAdapter` (`POST /v1/summarize`), and offline fallback (`7` JVM unit tests via `./gradlew testDebugUnitTest`).
+- **Capstone Proof of Concept — [Field Ops Mobile-to-AI FastAPI BFF](./06-ai-system-architecture/poc-01-field-ops-ai-bff/README.md):** Runnable FastAPI service uniting `POST /v1/summarize` (PII redaction), tenant-scoped `POST /v1/rag/query` (`FTS5` + NumPy RRF + verified citations), and SQLite-persisted HITL `/v1/agent/runs` -> `/resume` (`8` offline API integration tests).
 - **Architecture Study — [Mobile-to-AI Gateway (BFF) Reference Architecture](./06-ai-system-architecture/ref-01-mobile-ai-gateway-architecture.md):** End-to-end design unifying Android edge inference, hybrid RAG, HITL workflows, and switchable providers, backed by [System](./architecture/system-mobile-ai-gateway.md), [Data-Flow](./architecture/dataflow-rag-and-hitl-approval.md), and [Deployment](./architecture/deployment-edge-cloud-topology.md) Mermaid diagrams.
 - **Architecture Study — [Security & Privacy Threat Model (OWASP LLM Top 10 — 2026)](./06-ai-system-architecture/study-01-owasp-llm-threat-model.md):** Maps `LLM01:2026`–`LLM10:2026` across mobile edge, BFF, RAG store, and model providers.
 - **Architecture Study — [Cost, Latency & Observability Engineering](./06-ai-system-architecture/study-02-cost-latency-and-observability.md):** Edge-vs-cloud latency breakdown, FinOps levers, correlation tracing, and CI evaluation gates.
@@ -79,7 +80,6 @@ Folders are created progressively as experiments begin (no empty placeholder dir
 - **Architecture Decision — [ADR-0002: Hybrid Retrieval & Local Vector Store](./06-ai-system-architecture/adr-0002-hybrid-retrieval-and-local-vector-store.md):** Evaluates SQLite `FTS5` + NumPy + RRF vs. embedded vector DBs vs. managed cloud vector stores for the Grounded RAG POC.
 - **Architecture Decision — [ADR-0003: Pause-and-Resume HITL Approval State Machine](./06-ai-system-architecture/adr-0003-hitl-approval-state-machine.md):** Evaluates serializable `AgentRunState` pause/resume transitions vs. blocking callbacks vs. post-hoc undo.
 - **Architecture Decision — [ADR-0004: Hybrid Edge–Cloud AI Routing for Android](./06-ai-system-architecture/adr-0004-android-hybrid-edge-cloud-routing.md):** Evaluates cloud-only vs. on-device-only vs. Clean Architecture hybrid routing for enterprise Android fleets.
-- **Upcoming Next Milestone:** Month 6 — Capstone Proof of Concept (FastAPI AI BFF + Grounded RAG + HITL Approvals + Android Client Contract) & Full Portfolio Review. See [ROADMAP.md](./ROADMAP.md) for the full sequence.
 
 ---
 

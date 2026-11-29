@@ -31,7 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import com.example.ondevicesummarizer.R
-import com.example.ondevicesummarizer.data.DemoCloudFallbackAdapter
+import com.example.ondevicesummarizer.data.HttpBffCloudFallbackAdapter
 import com.example.ondevicesummarizer.data.MlKitGenAiPromptAdapter
 import com.example.ondevicesummarizer.domain.InferenceRoute
 import com.example.ondevicesummarizer.domain.OnDeviceStatus
@@ -45,7 +45,7 @@ fun MainScreen(
   viewModel: MainScreenViewModel = viewModel {
     MainScreenViewModel(
       onDevicePort = MlKitGenAiPromptAdapter(),
-      cloudPort = DemoCloudFallbackAdapter(),
+      cloudPort = HttpBffCloudFallbackAdapter(),
     )
   },
 ) {
