@@ -8,6 +8,8 @@ from typing import Any
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind
 
 from field_ops_bff.auth import AnyPrincipal, FieldAgent, Supervisor
 from field_ops_bff.config import AppSettings
@@ -30,6 +32,7 @@ from field_ops_bff.models import (
 from field_ops_bff.security import normalize_correlation_id
 from field_ops_bff.services import GroundedRagService, HitlAgentService, SummarizeService
 from field_ops_bff.storage import SqliteBffStore
+from field_ops_bff.telemetry import configure_tracing, tracer
 from field_ops_bff.transport import ResilientHttpTransport
 
 logger = logging.getLogger(__name__)
@@ -59,6 +62,10 @@ def create_app(
     """Create a configured FastAPI Mobile-to-AI BFF application."""
     cfg = settings or AppSettings()
     cfg.require_auth_secret()  # fail closed at startup, not on the first request
+    configure_tracing(
+        exporter=cfg.otel_traces_exporter,  # type: ignore[arg-type]
+        service_name=cfg.otel_service_name,
+    )
     bff_store = store or SqliteBffStore(db_path=cfg.sqlite_db_path, rrf_k=cfg.rrf_k)
     owns_store = store is None
     transport = ResilientHttpTransport(
@@ -94,7 +101,21 @@ def create_app(
         cid = normalize_correlation_id(request.headers.get("X-Correlation-ID"))
         request.state.correlation_id = cid
         started = time.perf_counter()
-        response = await call_next(request)
+        # FastAPI emits the HTTP server span itself; annotate it rather than nesting another.
+        # If FastAPI's tracing is unavailable, start our own so traces still exist.
+        current = trace.get_current_span()
+        own_span = None if current.get_span_context().is_valid else tracer().start_span(
+            f"HTTP {request.method} {request.url.path}", kind=SpanKind.SERVER
+        )
+        span = own_span or current
+        span.set_attribute("bff.correlation_id", cid)
+        request.state.server_span = span
+        try:
+            response = await call_next(request)
+            span.set_attribute("http.response.status_code", response.status_code)
+        finally:
+            if own_span is not None:
+                own_span.end()
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         response.headers["X-Correlation-ID"] = cid
         logger.info(

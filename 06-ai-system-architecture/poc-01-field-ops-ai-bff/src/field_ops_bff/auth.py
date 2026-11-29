@@ -24,6 +24,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from field_ops_bff.config import AppSettings
+from field_ops_bff.telemetry import annotate_principal
 
 Role = Literal["field_agent", "supervisor"]
 ROLES: Final[frozenset[str]] = frozenset({"field_agent", "supervisor"})
@@ -111,7 +112,7 @@ def mint_token(
     return jwt.encode(payload, secret, algorithm=settings.auth_jwt_algorithm)
 
 
-def get_principal(
+async def get_principal(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> Principal:
@@ -121,13 +122,16 @@ def get_principal(
     settings: AppSettings = request.app.state.settings
     principal = principal_from_token(credentials.credentials, settings)
     request.state.principal = principal
+    server_span = getattr(request.state, "server_span", None)
+    if server_span is not None:
+        annotate_principal(server_span, subject=principal.subject, tenant_id=principal.tenant_id)
     return principal
 
 
 def require_role(role: Role) -> Callable[[Principal], Principal]:
     """FastAPI dependency factory: authenticated caller must hold ``role`` (else 403)."""
 
-    def _dep(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+    async def _dep(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
         if not principal.has_role(role):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

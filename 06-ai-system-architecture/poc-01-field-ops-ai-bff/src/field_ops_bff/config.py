@@ -70,6 +70,10 @@ class AppSettings(BaseSettings):
     http_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0)
     http_max_retries: int = Field(default=2, ge=0, le=5)
 
+    # --- Observability -----------------------------------------------------------------
+    otel_traces_exporter: str = Field(default="none", pattern=r"^(none|console|otlp)$")
+    otel_service_name: str = "field-ops-bff"
+
     # --- AuthN/Z (ADR-0005) -------------------------------------------------------------
     # HS256 shared secret for the offline POC. Production: RS256/ES256 via IdP JWKS.
     auth_jwt_secret: SecretStr | None = None

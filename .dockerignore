@@ -1,0 +1,11 @@
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.env
+**/*.sqlite*
+05-android-on-device-ai
+.git
+.github
+docs
+architecture

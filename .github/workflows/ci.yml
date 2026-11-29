@@ -37,6 +37,35 @@ jobs:
             )
           done
 
+      - name: RAG retrieval eval gate (fails on regression)
+        working-directory: 03-rag-systems/exp-02-grounded-rag-with-citations-and-evals
+        run: |
+          set -euo pipefail
+          uv run python -m grounded_rag_poc.eval_gate | tee eval-report.md
+          cat eval-report.md >> "$GITHUB_STEP_SUMMARY"
+
+  bff-container:
+    runs-on: ubuntu-latest
+    needs: python-labs
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build BFF image
+        run: docker build -f 06-ai-system-architecture/poc-01-field-ops-ai-bff/Dockerfile -t field-ops-bff .
+
+      - name: Smoke test (fail-closed auth + health)
+        run: |
+          set -euo pipefail
+          if docker run --rm -e PORT=8080 field-ops-bff; then
+            echo "BFF started without AUTH_JWT_SECRET" >&2; exit 1
+          fi
+          docker run -d --name bff -p 8080:8080 \
+            -e AUTH_JWT_SECRET="$(openssl rand -base64 48)" -e GEMINI_API_KEY=dummy field-ops-bff
+          for i in $(seq 1 20); do curl -sf localhost:8080/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/v1/rag/query \
+            -H 'content-type: application/json' -d '{"query":"x"}')" = "401"
+
   android-labs:
     runs-on: ubuntu-latest
     steps:

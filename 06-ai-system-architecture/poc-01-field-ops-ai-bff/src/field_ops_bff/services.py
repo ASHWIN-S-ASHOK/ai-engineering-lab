@@ -41,6 +41,7 @@ from field_ops_bff.models import (
 from field_ops_bff.providers import EMBEDDER_REGISTRY, LLM_REGISTRY
 from field_ops_bff.security import redact
 from field_ops_bff.storage import SqliteBffStore
+from field_ops_bff.telemetry import traced_chat, traced_embeddings
 from field_ops_bff.transport import ResilientHttpTransport
 
 logger = logging.getLogger(__name__)
@@ -103,8 +104,9 @@ class SummarizeService:
             runtime=runtime,
             api_key=api_key,
         )
-        payload, _, _ = await self._transport.post_json(prepared)
-        text, _, usage = adapter.parse_response(payload)
+        text, _, usage = await traced_chat(
+            self._transport, adapter, prepared, runtime=runtime, operation="summarize"
+        )
         return SummarizeResponse(
             summary=text.strip(),
             provider=runtime.provider,  # type: ignore[arg-type]
@@ -137,12 +139,16 @@ class GroundedRagService:
         query_text = redact(req.query).text
         emb_rt, emb_key = self._settings.resolve_embedder(require_credentials=True)
         embedder = EMBEDDER_REGISTRY[emb_rt.provider]  # type: ignore[index]
-        q_vecs = await embedder.embed_batch(
-            [query_text],
-            task="query",
+        q_vecs = await traced_embeddings(
+            lambda: embedder.embed_batch(
+                [query_text],
+                task="query",
+                runtime=emb_rt,
+                api_key=emb_key,
+                transport=self._transport,
+            ),
             runtime=emb_rt,
-            api_key=emb_key,
-            transport=self._transport,
+            batch_size=1,
         )
         hits = self._store.search_chunks(
             tenant_id=tenant_id,
@@ -163,8 +169,9 @@ class GroundedRagService:
             json_schema=build_strict_schema(GroundedAnswer),
             schema_name="GroundedAnswer",
         )
-        payload, _, _ = await self._transport.post_json(prepared)
-        raw_text, _, usage = llm.parse_response(payload)
+        raw_text, _, usage = await traced_chat(
+            self._transport, llm, prepared, runtime=llm_rt, operation="rag_answer"
+        )
 
         try:
             parsed = GroundedAnswer.model_validate_json(raw_text)
@@ -413,8 +420,9 @@ class HitlAgentService:
                 api_key=api_key,
                 tools=specs,
             )
-            payload, _, _ = await self._transport.post_json(prep)
-            text, tool_calls, usage = adapter.parse_response(payload)
+            text, tool_calls, usage = await traced_chat(
+                self._transport, adapter, prep, runtime=runtime, operation="agent_step"
+            )
 
             total_usage = TokenUsage(
                 input_tokens=current.total_usage.input_tokens + usage.input_tokens,
