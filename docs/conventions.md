@@ -7,7 +7,8 @@ This document defines the shared engineering standards used across `ai-engineeri
 ## 1. Repository & Experiment Structure
 
 - **No empty directories:** Folders (`01-...` through `06-...`, `architecture/`, `assets/`) are created only when active work begins.
-- **Per-experiment isolation:** Each Python experiment has its own `pyproject.toml`, `uv.lock`, `.env.example`, `README.md`, `src/`, and `tests/`.
+- **Per-experiment isolation, shared plumbing:** Each Python experiment has its own `pyproject.toml`, `.env.example`, `README.md`, `src/`, and `tests/`, and runs on its own (`cd <lab> && uv run pytest`). All labs are members of one uv workspace with a single root `uv.lock`. Cross-cutting code (HTTP transport, model registry, PII redaction, hermetic test plugin) lives once in [`packages/labkit`](../packages/labkit/).
+- **Model IDs live in one place:** `packages/labkit/src/labkit/models.py`. Never hard-code a model ID in a lab.
 - **Naming pattern:** `<NN>-<track>/<exp|poc|ref>-<NN>-<kebab-case-name>` (e.g., `01-python-ai-fundamentals/exp-01-async-api-and-structured-data`).
 
 Standard Python experiment layout:

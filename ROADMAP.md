@@ -5,6 +5,43 @@
 
 ---
 
+## Status: Read This First
+
+**Timeline.** The code for all six phases was scaffolded in about four days (25–29 Nov 2026)
+with AI coding agents, then reviewed and hardened in a second AI-assisted pass on 29 Nov 2026
+(shared `labkit` package, BFF authN/Z, eval gate, MCP server, measured results). The commit
+history shows this, and it isn't hidden.
+
+That changes what this roadmap is for. It is no longer a build schedule. It is the
+**learning and validation plan**: each week I take one lab, run it against real providers,
+record numbers in [RESULTS.md](./RESULTS.md), break it on purpose, extend it, and only then
+mark it as understood.
+
+| Phase | Lab / deliverable | Scaffolded | Hardened & tested | Live-validated | Understood (can whiteboard + defend) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `01/exp-01` async client | ✅ | ✅ | — | ☐ |
+| 1 | `02/exp-01` switchable LLM client | ✅ | ✅ (shared transport) | ☐ | ☐ |
+| 1 | `02/exp-02` structured output + streaming | ✅ | ✅ | ☐ | ☐ |
+| 1 | `02/exp-03` context budgeting | ✅ | ✅ | ☐ | ☐ |
+| 2 | `03/exp-01` embeddings from scratch | ✅ | ✅ | ☐ | ☐ |
+| 2 | `03/exp-02` grounded RAG + eval gate | ✅ | ✅ (golden set, CI gate) | ☐ | ☐ |
+| 2 | `03/exp-03` chunking & hybrid comparison | ☐ not started | ☐ | ☐ | ☐ |
+| 3 | `04/exp-01` tool-calling router | ✅ | ✅ | ☐ | ☐ |
+| 3 | `04/exp-02` HITL agent | ✅ | ✅ | ☐ | ☐ |
+| 4 | `05/exp-01` Android summarizer | ✅ | ✅ (auth, Robolectric UI tests) | ☐ needs AICore device | ☐ |
+| 4 | `05/exp-02` edge vs. cloud decision study | ⚠️ ADR-0004 only | ☐ | ☐ | ☐ |
+| 5 | Reference architecture, threat model, FinOps study | ✅ | ✅ (OWASP 2026 mapping updated to the real controls) | — | ☐ |
+| 6 | `06/poc-01` BFF capstone | ✅ | ✅ (JWT/RBAC, OTel, Docker, perf fix) | ☐ | ☐ |
+| 6 | `06/poc-02` MCP server | ✅ | ✅ | ☐ | ☐ |
+
+**Next 4 weeks (priority order):**
+1. Run `scripts/run_live_results.sh` on Gemini and fill [RESULTS.md section 3](./RESULTS.md#3-live-provider-runs).
+2. Deploy the BFF to Cloud Run (`asia-south1`) and put a live `/health` link in the README.
+3. Build `03/exp-03` (chunking strategies) against the existing golden set. The eval gate makes it measurable.
+4. Run the Android app on an AICore device and record on-device vs. cloud latency.
+
+---
+
 ## Guiding Principles
 
 1. **Understand before coding:** Learn the problem, mechanics, and alternatives before writing an integration.

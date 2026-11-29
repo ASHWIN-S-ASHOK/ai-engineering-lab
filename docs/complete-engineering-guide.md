@@ -13,7 +13,7 @@ There are only **two intentional roadmap adjustments** and **three runtime-only 
 1. **Consolidated Experiment (`03-rag-systems`):** `ROADMAP.md` originally sketched a separate `exp-03-chunking-and-hybrid-search-comparison` folder. Instead of duplicating code, chunking (`chunk_fixed_overlap`, `chunk_paragraphs`) lives in `03-rag-systems/exp-01-embeddings-and-similarity-from-scratch`, and `dense` vs `hybrid` (Reciprocal Rank Fusion + BM25) evaluation lives inside `03-rag-systems/exp-02-grounded-rag-with-citations-and-evals`.
 2. **No `assets/` folder:** Omitted because the repository uses Mermaid diagrams inside Markdown rather than static image binaries.
 3. **What only happens when you run live (optional):**
-   - **Real Cloud LLM / Embedding calls:** Every module is tested offline using `httpx.MockTransport` and fake/in-memory stores so CI never leaks secrets or incurs cost. To hit real Gemini, OpenAI, Anthropic, or Ollama models, copy a module's `.env.example` to `.env`, add your key (or run local Ollama), and pass `--live` to its CLI.
+   - **Real Cloud LLM / Embedding calls:** Every module is tested offline using `httpx.MockTransport` and fake/in-memory stores so CI never leaks secrets or incurs cost. To hit real Gemini, OpenAI, Anthropic, or Ollama models, copy a module's `.env.example` to `.env`, add your key (or run local Ollama), and pass `--live` to its CLI. `scripts/run_live_results.sh` runs them all and saves raw outputs for [RESULTS.md](../RESULTS.md).
    - **Running the FastAPI BFF server:** `06-ai-system-architecture/poc-01-field-ops-ai-bff` exposes real HTTP endpoints via `uv run uvicorn field_ops_bff.app:create_app --factory --port 8000` (configured to `:memory:` by default unless `SQLITE_DB_PATH` is set).
    - **On-device Gemini Nano inference:** `05-android-on-device-ai/exp-01-android-on-device-summarizer` builds cleanly (`assembleDebug`) and runs 7 JVM unit tests, while real Gemini Nano execution requires a physical AICore-compatible Android device (otherwise it automatically falls back to the BFF or local extractive summary).
 
@@ -31,7 +31,7 @@ If you have never built an AI system before, every single module in this reposit
 | **Embeddings & Cosine Similarity** | Turning sentences into lists of numbers (coordinates on a "meaning map") so similar meanings sit close together even when words differ. | `chunk_fixed_overlap()` splits docs; `embed_batch()` gets vectors; `l2_normalize()` + dot product ranks matches. | `03-exp-01` |
 | **RAG (Retrieval-Augmented Generation)** | Giving the AI an **open-book exam** using your company's private documents, and forcing it to cite the exact paragraph (`chunk_id` + `quote`). | `SqliteHybridStore` searches SQLite `FTS5` keywords + vector similarity, fuses rankings via RRF, and `verify_citations()` rejects hallucinated quotes. | `03-exp-02` |
 | **AI Agents & HITL (Human-in-the-Loop)** | Letting the AI call backend functions (**tools**) in a loop, while **pausing for a human boss's approval** before spending money or mutating data. | `RiskTieredToolRegistry` tags tools as `read_only` vs `requires_approval`, enforces a refund cap (`MAX_REFUND_USD`), and persists pause/resume state. | `04-exp-01`, `04-exp-02` |
-| **On-Device AI + Mobile BFF** | Running small AI locally on an Android phone for speed/privacy, and falling back to a **Backend-for-Frontend (BFF)** server when offline models are unavailable. | Android `HybridSummarizerUseCase` tries Gemini Nano -> `HttpBffCloudFallbackAdapter` -> offline fallback; FastAPI BFF scrubs PII and runs RAG + HITL. | `05`, `06` |
+| **On-Device AI + Mobile BFF** | Running small AI locally on an Android phone for speed/privacy, and falling back to a **Backend-for-Frontend (BFF)** server when offline models are unavailable. | Android `HybridSummarizerUseCase` tries Gemini Nano -> `BffCloudFallbackAdapter` -> offline fallback; FastAPI BFF scrubs PII and runs RAG + HITL. | `05`, `06` |
 
 ---
 
@@ -345,7 +345,7 @@ if decision.action_id != pending.action_id:
 **How Data Flows (`domain/HybridSummarizerUseCase.kt`):**
 1. App checks `onDevicePort.checkStatus()` (`MlKitGenAiPromptAdapter` using Google ML Kit GenAI Prompt API / Gemini Nano on AICore).
 2. If `AVAILABLE`, summarizes **on-device** (`InferenceRoute.ON_DEVICE_GEMINI_NANO`).
-3. Else if `allowCloudFallback && isNetworkAvailable`, calls `cloudPort.summarizeViaCloud(cleanText)` (`HttpBffCloudFallbackAdapter` -> `POST {baseUrl}/v1/summarize` with `X-Correlation-ID` and `redact_pii: true`, defaulting to `http://10.0.2.2:8000` for Android Emulator -> host FastAPI BFF) -> `InferenceRoute.CLOUD_FALLBACK`.
+3. Else if `allowCloudFallback && isNetworkAvailable`, calls `cloudPort.summarizeViaCloud(cleanText)` (`BffCloudFallbackAdapter` -> `POST {baseUrl}/v1/summarize` with `X-Correlation-ID` and `redact_pii: true`, defaulting to `http://10.0.2.2:8000` for Android Emulator -> host FastAPI BFF) -> `InferenceRoute.CLOUD_FALLBACK`.
 4. Else (or on network/BFF error), degrades gracefully to `extractiveFallbackSummary()` (`InferenceRoute.OFFLINE_EXTRACTIVE_FALLBACK`).
 
 **Real Code Snapshot (`domain/HybridSummarizerUseCase.kt`):**
@@ -374,7 +374,7 @@ if decision.action_id != pending.action_id:
 ```
 
 **Where to Change Android BFF URL:**
-- In `ui/main/MainScreen.kt` (line 48), `MainScreenViewModel` currently constructs `HttpBffCloudFallbackAdapter()`, whose default `baseUrl` in `data/AiAdapters.kt` (line 79) is `"http://10.0.2.2:8000"`. Pass your LAN IP / staging BFF URL / production gateway URL there (and replace `DemoCloudFallbackAdapter` if using Compose previews without a backend).
+- `AppContainer.kt` builds `BffCloudFallbackAdapter` from `BuildConfig.BFF_BASE_URL` (default `http://10.0.2.2:8000`). Override it without code changes: `./gradlew installDebug -PfieldOpsBffUrl=https://your-bff-host`. Debug builds read a dev token from the `fieldOpsDevToken` Gradle property. Release builds embed none.
 
 ---
 
@@ -392,9 +392,11 @@ Track `06` combines **Architecture Decision Records + Reference Docs + the Runna
 - **Runnable Capstone (`poc-01-field-ops-ai-bff`):**
   Unifies Tracks `01`–`05` into one **FastAPI** application (`src/field_ops_bff/app.py`):
   - Middleware attaches `X-Correlation-ID` (`normalize_correlation_id`) and logs latency.
-  - `POST /v1/summarize` -> runs `redact_pii()` (masks emails, phones, 12–19 digit IDs in `security.py`) before calling the configured LLM provider.
-  - `POST /v1/rag/query` -> runs **tenant-isolated** (`WHERE tenant_id = ?` pre-filter) Hybrid RAG search in `SqliteBffStore` -> calls LLM with strict JSON -> validates citations via `verify_citations()`.
-  - `POST /v1/agent/runs` -> runs bounded HITL loop, saves serialized `AgentRunState` JSON in SQLite `agent_runs` table (`storage.py`), pauses cleanly on mutating tools -> supervisor calls `GET /v1/agent/approvals/pending` & `POST /v1/agent/runs/{run_id}/resume`.
+  - Every `/v1/*` call needs a bearer JWT. The tenant and roles come from the token, never the body (`auth.py`, [ADR-0005](../06-ai-system-architecture/adr-0005-bff-authn-authz-and-tenant-binding.md)).
+  - `POST /v1/summarize` -> runs `labkit.redaction.redact()` (email, UPI, PAN, Aadhaar, Indian and international phones, Luhn-checked cards) before calling the configured LLM provider.
+  - `POST /v1/rag/query` -> runs **tenant-isolated** (`WHERE tenant_id = ?` from the token) Hybrid RAG search in `SqliteBffStore` -> calls LLM with strict JSON -> validates citations via `verify_citations()`.
+  - `POST /v1/agent/runs` -> runs bounded HITL loop, saves serialized `AgentRunState` JSON in SQLite `agent_runs` table (`storage.py`), pauses cleanly on mutating tools -> a **different** user with the `supervisor` role calls `GET /v1/agent/approvals/pending` & `POST /v1/agent/runs/{run_id}/resume`.
+  - The [MCP server](../06-ai-system-architecture/poc-02-field-ops-mcp-server/) exposes RAG, summarize and run start/status to AI clients through the BFF, with no approval tool.
 
 ---
 
@@ -451,7 +453,7 @@ store.add_chunks(my_chunks, vectors)
 | **Change Refund Cap or Agent Step Limit** | `.env` or `src/.../config.py` in `04-exp-02` / `06-poc-01` | `MAX_REFUND_USD` (default `500.0`), `AGENT_MAX_STEPS` (default `5`) |
 | **Add a New Agent Tool** | `04-ai-agents/exp-02-.../tools.py` or `06-.../services.py` | Define a Pydantic `Args` class (`extra="forbid"`), handler function, optional `policy_check`, and register with `risk_tier="read_only"` or `"requires_approval"` |
 | **Tighten or Extend PII Redaction** | `06-ai-system-architecture/poc-01-field-ops-ai-bff/src/field_ops_bff/security.py` | `redact_pii()` regexes (`_EMAIL_RE`, `_PHONE_RE`, `_LONG_DIGITS_RE`) |
-| **Point Android App to a Deployed BFF** | `05-android-on-device-ai/.../ui/main/MainScreen.kt` (line 48) & `data/AiAdapters.kt` (line 79) | `HttpBffCloudFallbackAdapter(baseUrl = "https://your-bff-host", tenantId = "...")` |
+| **Point Android App to a Deployed BFF** | Gradle property (no code change) | `-PfieldOpsBffUrl=https://your-bff-host` and `fieldOpsDevToken=...` in `~/.gradle/gradle.properties` |
 | **Tune Hybrid RRF Weighting Constant (`k`)** | `.env` / `config.py` in `03-exp-02` or `06-poc-01` | `RRF_K` (default `60`) |
 | **Understand System Diagrams** | `architecture/*.md` | `high-level-ai-system-landscape.md`, `dataflow-rag-and-hitl-approval.md`, `deployment-edge-cloud-topology.md` |
 
