@@ -1,14 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Cloud fallback to the Field Ops BFF. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- allowBackup=false: field notes can contain customer PII and must not leave the
+         device via Auto Backup. Cleartext is denied except to emulator hosts in debug
+         (src/debug/res/xml/network_security_config.xml). -->
     <application
-        android:allowBackup="true"
+        android:name=".FieldOpsApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.OnDeviceSummarizer">
+        android:theme="@style/Theme.OnDeviceSummarizer"
+        tools:targetApi="31">
         <activity
             android:name=".MainActivity"
             android:exported="true">

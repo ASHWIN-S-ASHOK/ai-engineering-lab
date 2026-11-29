@@ -2,8 +2,8 @@
 
 **Classification:** `Experiment`  
 **Track:** `05-android-on-device-ai`  
-**Status:** `Completed`  
-**Last Updated:** `2026-11-26`
+**Status:** `Active`  
+**Last Updated:** `2026-11-29`
 
 ---
 
@@ -31,6 +31,7 @@ This experiment demonstrates how to integrate `com.google.mlkit:genai-prompt` cl
 - [x] Implement `HybridSummarizerUseCase` routing across `ON_DEVICE_GEMINI_NANO`, `CLOUD_FALLBACK`, and `OFFLINE_EXTRACTIVE_FALLBACK` (respecting privacy policy toggles).
 - [x] Build a Jetpack Compose Material 3 UI (`MainScreen.kt`) with AICore status, download progress, privacy/network simulation toggles, and route latency display.
 - [x] Verify routing and ViewModel lifecycle (`.close()` on `onCleared()`) with JVM unit tests (`./gradlew test`).
+- [x] Authenticated, typed BFF contract with Robolectric Compose UI tests in CI.
 
 ---
 
@@ -61,23 +62,53 @@ flowchart LR
 
 ---
 
-## 6. Running & Testing
+## 6. Connecting to the BFF
 
 ```bash
-cd 05-android-on-device-ai/exp-01-android-on-device-summarizer
-./gradlew testDebugUnitTest
+# 1. Run the BFF on your machine (06-ai-system-architecture/poc-01-field-ops-ai-bff)
+# 2. Mint a field_agent dev token and give it to Gradle (never commit it):
+echo "fieldOpsDevToken=$(cd ../../06-ai-system-architecture/poc-01-field-ops-ai-bff && \
+  uv run python -m field_ops_bff.devtoken --sub android-dev --tenant tenant-alpha --role field_agent)" \
+  >> ~/.gradle/gradle.properties
+# 3. Optional: point at a deployed BFF instead of the emulator host
+./gradlew installDebug -PfieldOpsBffUrl=https://field-ops-bff-xxxx.a.run.app
 ```
 
-### Observed Test Scope
-- `./gradlew testDebugUnitTest --console=plain` — `BUILD SUCCESSFUL` with zero Kotlin warnings (`compileSdk 36`, `minSdk 26`, `com.google.mlkit:genai-prompt:1.0.0-beta5`).
-- JVM Unit Tests: `7` passed (`BffCloudFallbackAdapterTest`: 1 test verifying `POST /v1/summarize` + `X-Correlation-ID` against an embedded local HTTP server; `HybridSummarizerUseCaseTest`: 4 tests; `MainScreenViewModelTest`: 2 tests). Physical AICore device execution was not run in this environment.
+| Concern | Implementation |
+| --- | --- |
+| Auth | `AccessTokenProvider` → `Authorization: Bearer`. Debug builds read a dev token from `BuildConfig`; release builds embed none (production: IdP via AppAuth / Credential Manager) |
+| Tenant | Not sent. The BFF derives it from the token (ADR-0005) |
+| Wire format | `kotlinx.serialization` DTOs, `ignoreUnknownKeys` for forward compatibility (replaces the original regex JSON parsing) |
+| Errors | Typed `BffException` (`NotSignedIn`, `Unauthorized`, `Http`, `MalformedResponse`). Any failure falls through to the offline extractive summary |
+| Transport security | Release: HTTPS only. Debug: cleartext only to `10.0.2.2` / `localhost` (`src/debug/res/xml/network_security_config.xml`) |
+| Data at rest | `allowBackup=false` plus `data_extraction_rules.xml` excluding cloud backup **and** device-to-device transfer (field notes may hold customer PII) |
 
 ---
 
-## 7. Limitations, Security & Known Issues
+## 7. Running & Testing
 
-- **Emulator host routing:** `HttpBffCloudFallbackAdapter` defaults to `http://10.0.2.2:8000` (Android Emulator -> host `poc-01-field-ops-ai-bff` server) and degrades gracefully to `OFFLINE_EXTRACTIVE_FALLBACK` when the BFF is unreachable.
-- **No instrumented AICore device run in CI:** Unit tests verify routing, Flow download state, privacy policies, BFF HTTP serialization, and `.close()` cleanup via fakes/local server on JVM; physical Gemini Nano inference must be verified on supported Pixel/Android AICore hardware.
+```bash
+./gradlew testDebugUnitTest            # JVM: unit + Robolectric Compose UI tests (runs in CI)
+./gradlew connectedDebugAndroidTest    # emulator/device: end-to-end ViewModel + UI test
+```
+
+| Suite | Tests | What it covers |
+| --- | --- | --- |
+| `BffCloudFallbackAdapterTest` | 4 | Bearer header, body is exactly `{note_text}`, JSON escaping, unknown-field tolerance, 401 → `Unauthorized`, 5xx → `Http`, bad JSON → `MalformedResponse`, no network call without a token |
+| `HybridSummarizerUseCaseTest` | 4 | On-device / cloud / offline routing and privacy toggle |
+| `MainScreenViewModelTest` | 2 | Download Flow state, `close()` on `onCleared()` |
+| `MainScreenContentTest` (Robolectric) | 5 | Result card, download button visibility, disabled state while summarizing, input/click forwarding, error text |
+| `MainScreenTest` (instrumented) | 1 | Real ViewModel + use case with fake ports: Nano unavailable → cloud route rendered |
+
+Physical Gemini Nano inference still needs supported AICore hardware (recent Pixel / Galaxy flagships). It isn't exercised in CI.
+
+---
+
+## 8. Limitations & Known Issues
+
+- **Connectivity toggle is simulated.** The "Network Connectivity Available" switch demonstrates the policy. A production build would observe `ConnectivityManager.NetworkCallback`.
+- **`HttpURLConnection`** keeps dependencies minimal. A production client would use OkHttp/Ktor with an `Authenticator` for token refresh and certificate pinning for the BFF host.
+- **Manual DI (`AppContainer`).** Fine at this size. Move to Hilt once auth sessions and repositories arrive.
 
 ---
 
@@ -90,5 +121,6 @@ cd 05-android-on-device-ai/exp-01-android-on-device-summarizer
 
 ## 9. Possible Next Experiments
 
-1. **Month 5 (`06-ai-system-architecture/`):** Design the end-to-end **Mobile-to-AI Gateway / BFF Reference Architecture**, OWASP LLM threat model, and cost/latency analysis.
-2. **Month 6 Capstone:** Connect this Android client over HTTP to our Python RAG + HITL Agent BFF.
+1. Supervisor approval screen: list `/v1/agent/approvals/pending` and approve with biometric confirmation (`BiometricPrompt`) bound to the `supervisor` token.
+2. Measure on-device vs. cloud latency and battery on real hardware (Macrobenchmark + `BatteryManager`) and add the numbers to `RESULTS.md`.
+3. Real IdP sign-in (AppAuth + PKCE) replacing the dev token.

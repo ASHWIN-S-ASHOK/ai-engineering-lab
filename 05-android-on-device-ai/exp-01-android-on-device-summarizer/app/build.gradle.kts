@@ -5,20 +5,39 @@ plugins {
 }
 
 android {
-  namespace = "com.example.ondevicesummarizer"
+  namespace = "io.github.ashwinsashok.fieldops.summarizer"
   compileSdk = 36
   defaultConfig {
-    applicationId = "com.example.ondevicesummarizer"
+    applicationId = "io.github.ashwinsashok.fieldops.summarizer"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
+
+    // BFF endpoint: override with -PfieldOpsBffUrl=https://... (10.0.2.2 = emulator -> host).
+    val bffUrl = providers.gradleProperty("fieldOpsBffUrl").getOrElse("http://10.0.2.2:8000")
+    buildConfigField("String", "BFF_BASE_URL", "\"$bffUrl\"")
   }
 
   buildTypes {
+    debug {
+      // Local dev token minted by `python -m field_ops_bff.devtoken`. Put it in
+      // ~/.gradle/gradle.properties (never in the repo): fieldOpsDevToken=eyJ...
+      val devToken = providers.gradleProperty("fieldOpsDevToken").getOrElse("")
+      buildConfigField("String", "BFF_DEV_TOKEN", "\"$devToken\"")
+    }
     release {
+      // Release builds never embed a token; production auth goes through the IdP.
+      buildConfigField("String", "BFF_DEV_TOKEN", "\"\"")
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+
+  testOptions {
+    unitTests {
+      // Robolectric-backed Compose UI tests need merged resources and the test manifest.
+      isIncludeAndroidResources = true
     }
   }
   compileOptions {
@@ -28,7 +47,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 
@@ -67,9 +86,16 @@ dependencies {
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-  // Local tests: jUnit, coroutines, Android runner
+  // JSON contract with the BFF
+  implementation(libs.kotlinx.serialization.json)
+
+  // Local (JVM) tests: JUnit, coroutines, Robolectric-backed Compose UI tests
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(composeBom)
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.androidx.test.ext.junit)
+  testImplementation(libs.robolectric)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
