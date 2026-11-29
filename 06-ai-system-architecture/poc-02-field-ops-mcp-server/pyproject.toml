@@ -1,0 +1,43 @@
+[project]
+name = "poc-02-field-ops-mcp-server"
+version = "0.1.0"
+description = "MCP server exposing the Field Ops BFF's grounded RAG and bounded agent to AI clients, with approvals deliberately withheld."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28.0",
+    "mcp>=1.9.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+]
+
+[project.scripts]
+field-ops-mcp = "field_ops_mcp.server:main"
+
+[dependency-groups]
+dev = [
+    "labkit",
+    "poc-01-field-ops-ai-bff",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]
+
+[tool.uv.sources]
+labkit = { workspace = true }
+poc-01-field-ops-ai-bff = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/field_ops_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+extend = "../../ruff.toml"
