@@ -53,6 +53,7 @@ Folders are created progressively as experiments begin (no empty placeholder dir
 
 ## Repository Navigation
 
+- [Complete Engineering Guide (Beginner-to-Architect)](./docs/complete-engineering-guide.md) — Plain-English AI primer, module-by-module code snippets, data flows, RAG data ingestion, and where to customize everything.
 - [6-Month Learning & Implementation Roadmap](./ROADMAP.md) — Phased plan, milestones, and review checkpoints.
 - [Cross-Track Learning Notes](./docs/learning-notes.md) — Synthesized engineering takeaways from Android/Kotlin to Python/AI systems.
 - [Engineering & Project Conventions](./docs/conventions.md) — Python style, project layout, testing, security, and Git standards.
