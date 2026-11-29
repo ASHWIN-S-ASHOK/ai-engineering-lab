@@ -100,9 +100,10 @@ The image is multi-stage, runs as a non-root user, has a `/health` `HEALTHCHECK`
 uv run ruff check . && uv run pytest -v
 ```
 
-16 offline tests (`httpx.ASGITransport` + `MockTransport`):
+17 offline tests (`httpx.ASGITransport` + `MockTransport`):
 - **Happy paths:** summarize with UPI and email redaction, tenant-scoped RAG with citations, the full HITL pause → list → approve lifecycle, and the approver recorded in the audit log.
 - **Negative auth paths:** missing, forged, expired, `alg=none` and malformed tokens, plus `tenant_id` smuggled in the body. Also: a field agent trying to approve, a supervisor approving their own run, and a cross-tenant supervisor's listing, read and approve attempts. The app also refuses to start without a secret.
+- **Storage:** tenant isolation, plus the embedding-matrix cache being invalidated on write and never crossing tenants.
 - **Telemetry:** server span annotated with correlation ID, tenant and subject; chat and embedding spans with token usage nested under it; no prompt text anywhere.
 
 ---

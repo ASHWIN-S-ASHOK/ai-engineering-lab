@@ -2,7 +2,7 @@
 
 **Classification:** `Proof of Concept`  
 **Track:** `03-rag-systems`  
-**Status:** `Completed`  
+**Status:** `Active`  
 **Last Updated:** `2026-11-26`
 
 ---
@@ -88,7 +88,20 @@ uv run python -m grounded_rag_poc.main --live --llm-provider gemini --embed-prov
 
 ### Observed Test Scope
 - `uv run ruff check .` — Passed (`All checks passed!`).
-- `uv run pytest -v` — `9 passed in 2.38s` (offline tests covering SQLite `FTS5` sanitization, RRF hybrid ranking, SQLite file persistence, strict fabricated-citation rejection, abstention, Anthropic+Gemini pairing, and dense vs. hybrid evaluation).
+- `uv run pytest -v` — `12 passed` (offline tests covering SQLite `FTS5` sanitization, RRF hybrid ranking, SQLite file persistence, strict fabricated-citation rejection, abstention, Anthropic+Gemini pairing, dense vs. hybrid evaluation, and the eval gate itself).
+
+### Retrieval Eval Gate (runs in CI)
+
+```bash
+uv run python -m grounded_rag_poc.eval_gate              # offline, hashing embedder; exits 1 on regression
+uv run python -m grounded_rag_poc.eval_gate --k 1        # stricter view
+uv run python -m grounded_rag_poc.eval_gate --embedder live   # real EMBEDDING_PROVIDER (needs a key)
+```
+
+- Golden set: `evals/golden_corpus.jsonl` (16 docs) and `evals/golden_cases.jsonl` (24 labelled queries across paraphrase, keyword, exact identifier, multi-doc and out-of-scope).
+- Floors: `evals/thresholds.json`. CI fails if `bm25`, `dense` or `hybrid` drops below them.
+- The offline "dense" leg is a deterministic char n-gram hashing embedder. It is lexical, so treat offline scores as a regression floor for the retrieval code, not as embedding quality.
+- Current numbers and the RRF failure case it surfaced are in [RESULTS.md](../../RESULTS.md#1-retrieval-quality-golden-set-eval-gate).
 - `uv run python -m grounded_rag_poc.main` — Verified offline comparison: `dense` (`mean_recall_at_k=0.5`, `abstention_accuracy=0.6667`) vs. `hybrid` (`mean_recall_at_k=1.0`, `citation_validity_rate=1.0`, `abstention_accuracy=1.0`).
 
 ---
