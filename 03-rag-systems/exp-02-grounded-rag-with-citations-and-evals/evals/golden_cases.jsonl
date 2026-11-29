@@ -1,0 +1,24 @@
+{"case_id": "ret-paraphrase", "category": "semantic_paraphrase", "query": "How do I send back a broken parcel for a refund?", "relevant_doc_ids": ["policy-returns"], "expect_abstain": false}
+{"case_id": "ret-photos", "category": "semantic_paraphrase", "query": "What evidence is needed to claim money back for a damaged box?", "relevant_doc_ids": ["policy-returns"], "expect_abstain": false}
+{"case_id": "cold-temp", "category": "semantic_paraphrase", "query": "What temperature should chilled food be kept at during delivery?", "relevant_doc_ids": ["policy-coldchain"], "expect_abstain": false}
+{"case_id": "cold-liner", "category": "keyword", "query": "When are insulated liners mandatory?", "relevant_doc_ids": ["policy-coldchain"], "expect_abstain": false}
+{"case_id": "sku-4812", "category": "exact_identifier", "query": "SKU-4812-X", "relevant_doc_ids": ["catalog-sku-4812"], "expect_abstain": false}
+{"case_id": "sku-7731", "category": "exact_identifier", "query": "SKU-7731-T specs", "relevant_doc_ids": ["catalog-sku-7731"], "expect_abstain": false}
+{"case_id": "cod-cap", "category": "keyword", "query": "What is the cash on delivery limit per consignment?", "relevant_doc_ids": ["policy-cod"], "expect_abstain": false}
+{"case_id": "cod-deposit", "category": "semantic_paraphrase", "query": "By what time should riders hand over collected cash?", "relevant_doc_ids": ["policy-cod"], "expect_abstain": false}
+{"case_id": "sla-metro", "category": "keyword", "query": "Same-day delivery cutoff time in Mumbai", "relevant_doc_ids": ["policy-sla-metro"], "expect_abstain": false}
+{"case_id": "sla-breach", "category": "semantic_paraphrase", "query": "Customer shipment is 20 hours late, what compensation applies?", "relevant_doc_ids": ["policy-sla-breach"], "expect_abstain": false}
+{"case_id": "dg-air", "category": "semantic_paraphrase", "query": "Can I send a spare lithium battery on a passenger flight?", "relevant_doc_ids": ["ops-dangerous-goods"], "expect_abstain": false}
+{"case_id": "dg-un", "category": "exact_identifier", "query": "UN3480 packing rules", "relevant_doc_ids": ["ops-dangerous-goods"], "expect_abstain": false}
+{"case_id": "ewb", "category": "keyword", "query": "When is a GST e-way bill required?", "relevant_doc_ids": ["ops-eway-bill"], "expect_abstain": false}
+{"case_id": "ewb-interstate", "category": "multi_doc", "query": "Rs 50,000 threshold rules", "relevant_doc_ids": ["ops-eway-bill", "policy-cod"], "expect_abstain": false}
+{"case_id": "pod", "category": "semantic_paraphrase", "query": "Is a signature enough as proof for an expensive parcel?", "relevant_doc_ids": ["ops-pod"], "expect_abstain": false}
+{"case_id": "rto", "category": "semantic_paraphrase", "query": "What happens after the third failed delivery attempt?", "relevant_doc_ids": ["ops-rto"], "expect_abstain": false}
+{"case_id": "ev", "category": "keyword", "query": "Minimum charge level for electric scooters before shift", "relevant_doc_ids": ["fleet-ev-charging"], "expect_abstain": false}
+{"case_id": "incident", "category": "semantic_paraphrase", "query": "Rider had a road accident, how fast must it be reported?", "relevant_doc_ids": ["fleet-incident"], "expect_abstain": false}
+{"case_id": "insurance", "category": "keyword", "query": "How much accident insurance do riders get?", "relevant_doc_ids": ["hr-rider-insurance"], "expect_abstain": false}
+{"case_id": "battery-multi", "category": "multi_doc", "query": "lithium battery", "relevant_doc_ids": ["catalog-sku-4812", "ops-dangerous-goods"], "expect_abstain": false}
+{"case_id": "device-freeze", "category": "semantic_paraphrase", "query": "My TC52 scanner is stuck and unresponsive", "relevant_doc_ids": ["it-device-reset"], "expect_abstain": false}
+{"case_id": "privacy", "category": "semantic_paraphrase", "query": "Can riders save customer mobile numbers on their own phone?", "relevant_doc_ids": ["policy-privacy"], "expect_abstain": false}
+{"case_id": "oos-drone", "category": "out_of_scope", "query": "What is the maximum weight limit for drone deliveries?", "relevant_doc_ids": [], "expect_abstain": true}
+{"case_id": "oos-salary", "category": "out_of_scope", "query": "When is the rider salary credited each month?", "relevant_doc_ids": [], "expect_abstain": true}

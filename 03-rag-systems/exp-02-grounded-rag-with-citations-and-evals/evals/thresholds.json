@@ -1,0 +1,6 @@
+{
+  "_comment": "Offline floor for the hashing-embedder gate at k=3. Raise when retrieval improves; never lower to make CI green without an ADR note.",
+  "bm25":   {"min_recall_at_k": 0.95, "min_mrr": 0.88},
+  "dense":  {"min_recall_at_k": 0.95, "min_mrr": 0.90},
+  "hybrid": {"min_recall_at_k": 0.95, "min_mrr": 0.90}
+}

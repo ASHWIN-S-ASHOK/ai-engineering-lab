@@ -1,0 +1,44 @@
+{
+  "k": 3,
+  "embedder": "hashing",
+  "modes": {
+    "bm25": {
+      "mode": "bm25",
+      "mean_recall_at_k": 1.0,
+      "mrr": 0.9015,
+      "per_category_recall": {
+        "exact_identifier": 1.0,
+        "keyword": 1.0,
+        "multi_doc": 1.0,
+        "semantic_paraphrase": 1.0
+      },
+      "misses": []
+    },
+    "dense": {
+      "mode": "dense",
+      "mean_recall_at_k": 1.0,
+      "mrr": 0.9242,
+      "per_category_recall": {
+        "exact_identifier": 1.0,
+        "keyword": 1.0,
+        "multi_doc": 1.0,
+        "semantic_paraphrase": 1.0
+      },
+      "misses": []
+    },
+    "hybrid": {
+      "mode": "hybrid",
+      "mean_recall_at_k": 0.9545,
+      "mrr": 0.9091,
+      "per_category_recall": {
+        "exact_identifier": 1.0,
+        "keyword": 1.0,
+        "multi_doc": 1.0,
+        "semantic_paraphrase": 0.9091
+      },
+      "misses": [
+        "cold-temp"
+      ]
+    }
+  }
+}
