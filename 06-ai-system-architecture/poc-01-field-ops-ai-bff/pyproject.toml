@@ -5,6 +5,7 @@ description = "Capstone FastAPI Mobile-to-AI BFF uniting tenant-scoped hybrid RA
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "pyjwt>=2.10.0",
     "labkit",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",

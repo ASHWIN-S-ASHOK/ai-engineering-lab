@@ -3,10 +3,12 @@
 import json
 
 import httpx
+import pytest
 
 from field_ops_bff.app import create_app
+from field_ops_bff.auth import mint_token
 from field_ops_bff.config import AppSettings
-from field_ops_bff.models import ChunkRecord
+from field_ops_bff.models import ApiError, ChunkRecord
 from field_ops_bff.storage import SqliteBffStore
 
 
@@ -58,6 +60,7 @@ def _mock_gemini_transport() -> httpx.MockTransport:
 
         # Summarize fallback call: verify PII was masked before reaching model!
         assert "secret@example.com" not in user_text
+        assert "ravi.k@okaxis" not in user_text
         return _gem_text("SHP-1042 delayed 18h at BLR-01; contact masked.")
 
     return httpx.MockTransport(handler)
@@ -88,6 +91,21 @@ def _gem_fc(name: str, args: dict[str, object]) -> httpx.Response:
     )
 
 
+TEST_SECRET = "test-only-hs256-secret-0123456789abcdef"
+SETTINGS = AppSettings(_env_file=None, gemini_api_key="gem-key", auth_jwt_secret=TEST_SECRET)
+
+
+def auth(subject: str, tenant: str, *roles: str) -> dict[str, str]:
+    token = mint_token(SETTINGS, subject=subject, tenant_id=tenant, roles=roles)  # type: ignore[arg-type]
+    return {"Authorization": f"Bearer {token}"}
+
+
+AGENT_ALPHA = auth("ravi", "tenant-alpha", "field_agent")
+AGENT_BETA = auth("anu", "tenant-beta", "field_agent")
+SUPERVISOR_ALPHA = auth("meera", "tenant-alpha", "supervisor")
+SUPERVISOR_BETA = auth("joseph", "tenant-beta", "supervisor")
+
+
 def _test_app() -> tuple[object, SqliteBffStore]:
     store = SqliteBffStore(":memory:", rrf_k=60)
     store.add_chunks(
@@ -102,111 +120,221 @@ def _test_app() -> tuple[object, SqliteBffStore]:
         ],
         [[1.0, 0.0]],
     )
-    settings = AppSettings(_env_file=None, gemini_api_key="gem-key")
     app = create_app(
-        settings=settings,
+        settings=SETTINGS,
         store=store,
         mock_transport=_mock_gemini_transport(),
     )
     return app, store
 
 
+def _client(app: object) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),  # type: ignore[arg-type]
+        base_url="http://bff.test",
+    )
+
+
 async def test_health_and_summarize_redacts_pii_and_echoes_correlation_id() -> None:
     app, store = _test_app()
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),  # type: ignore[arg-type]
-            base_url="http://bff.test",
-        ) as client:
+        async with _client(app) as client:
             health = await client.get("/health")
             assert health.status_code == 200
             assert health.json()["status"] == "ok"
 
             resp = await client.post(
                 "/v1/summarize",
-                headers={"X-Correlation-ID": "android-cid-99"},
-                json={"note_text": "SHP-1042 delayed; notify secret@example.com"},
+                headers={"X-Correlation-ID": "android-cid-99", **AGENT_ALPHA},
+                json={"note_text": "SHP-1042 late; notify secret@example.com, UPI ravi.k@okaxis"},
             )
             assert resp.status_code == 200
             assert resp.headers["X-Correlation-ID"] == "android-cid-99"
             data = resp.json()
             assert data["pii_redacted"] is True
+            assert data["pii_categories"] == {"EMAIL": 1, "UPI": 1}
             assert data["correlation_id"] == "android-cid-99"
     finally:
         store.close()
 
 
-async def test_rag_query_respects_tenant_isolation_and_verifies_citations() -> None:
+async def test_rag_tenant_comes_from_token_not_body() -> None:
     app, store = _test_app()
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),  # type: ignore[arg-type]
-            base_url="http://bff.test",
-        ) as client:
+        async with _client(app) as client:
             alpha = await client.post(
-                "/v1/rag/query",
-                json={"query": "damaged parcel refund", "tenant_id": "tenant-alpha"},
+                "/v1/rag/query", headers=AGENT_ALPHA, json={"query": "damaged parcel refund"}
             )
             assert alpha.status_code == 200
+            assert alpha.json()["tenant_id"] == "tenant-alpha"
             assert alpha.json()["abstained"] is False
             assert alpha.json()["citations"][0]["chunk_id"] == "ret#0"
 
             beta = await client.post(
-                "/v1/rag/query",
-                json={"query": "damaged parcel refund", "tenant_id": "tenant-beta"},
+                "/v1/rag/query", headers=AGENT_BETA, json={"query": "damaged parcel refund"}
             )
             assert beta.status_code == 200
             assert beta.json()["abstained"] is True
             assert beta.json()["citations"] == []
+
+            # A beta user trying to smuggle tenant_id in the body is rejected outright.
+            smuggle = await client.post(
+                "/v1/rag/query",
+                headers=AGENT_BETA,
+                json={"query": "damaged parcel refund", "tenant_id": "tenant-alpha"},
+            )
+            assert smuggle.status_code == 422
     finally:
         store.close()
+
+
+async def _start_pending_run(client: httpx.AsyncClient) -> tuple[str, str]:
+    started = await client.post(
+        "/v1/agent/runs",
+        headers=AGENT_ALPHA,
+        json={"query": "Check SHP-1042 and issue $30 SLA refund."},
+    )
+    assert started.status_code == 200
+    data = started.json()
+    assert data["status"] == "PENDING_APPROVAL"
+    assert data["initiated_by"] == "ravi"
+    return data["run_id"], data["pending_approval"]["action_id"]
 
 
 async def test_hitl_agent_pause_pending_list_and_resume_lifecycle() -> None:
     app, store = _test_app()
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),  # type: ignore[arg-type]
-            base_url="http://bff.test",
-        ) as client:
-            started = await client.post(
-                "/v1/agent/runs",
-                json={"query": "Check SHP-1042 and issue $30 SLA refund.", "tenant_id": "ops-1"},
-            )
-            assert started.status_code == 200
-            run_data = started.json()
-            assert run_data["status"] == "PENDING_APPROVAL"
-            action_id = run_data["pending_approval"]["action_id"]
-            run_id = run_data["run_id"]
+        async with _client(app) as client:
+            run_id, action_id = await _start_pending_run(client)
 
-            pending_list = await client.get("/v1/agent/approvals/pending?tenant_id=ops-1")
+            pending_list = await client.get("/v1/agent/approvals/pending", headers=SUPERVISOR_ALPHA)
             assert pending_list.status_code == 200
-            assert len(pending_list.json()) == 1
-            assert pending_list.json()[0]["action_id"] == action_id
+            assert [p["action_id"] for p in pending_list.json()] == [action_id]
 
             bad_resume = await client.post(
                 f"/v1/agent/runs/{run_id}/resume",
-                json={
-                    "action_id": "wrong-id",
-                    "approved": True,
-                    "reviewer": "ashwin.ops",
-                    "reason": "Bad id",
-                },
+                headers=SUPERVISOR_ALPHA,
+                json={"action_id": "wrong-id", "approved": True, "reason": "Bad id"},
             )
             assert bad_resume.status_code == 409
 
             resumed = await client.post(
                 f"/v1/agent/runs/{run_id}/resume",
-                json={
-                    "action_id": action_id,
-                    "approved": True,
-                    "reviewer": "ashwin.ops",
-                    "reason": "Verified 18h delay",
-                },
+                headers=SUPERVISOR_ALPHA,
+                json={"action_id": action_id, "approved": True, "reason": "Verified 18h delay"},
             )
             assert resumed.status_code == 200
             done = resumed.json()
             assert done["status"] == "COMPLETED"
             assert "REF-0001" in done["final_answer"]
+            approval = next(e for e in done["audit_log"] if e["event"] == "approval_granted")
+            assert approval["detail"]["reviewer"] == "meera"
+            assert approval["detail"]["reviewer_roles"] == ["supervisor"]
     finally:
         store.close()
+
+
+async def test_field_agent_cannot_approve_or_list_approvals() -> None:
+    app, store = _test_app()
+    try:
+        async with _client(app) as client:
+            run_id, action_id = await _start_pending_run(client)
+            body = {"action_id": action_id, "approved": True, "reason": "self-serve"}
+
+            resume = await client.post(
+                f"/v1/agent/runs/{run_id}/resume", headers=AGENT_ALPHA, json=body
+            )
+            assert resume.status_code == 403
+            listing = await client.get("/v1/agent/approvals/pending", headers=AGENT_ALPHA)
+            assert listing.status_code == 403
+    finally:
+        store.close()
+
+
+async def test_supervisor_cannot_approve_own_run() -> None:
+    app, store = _test_app()
+    dual = auth("ravi", "tenant-alpha", "field_agent", "supervisor")
+    try:
+        async with _client(app) as client:
+            started = await client.post(
+                "/v1/agent/runs", headers=dual, json={"query": "Refund SHP-1042 $30."}
+            )
+            run = started.json()
+            resume = await client.post(
+                f"/v1/agent/runs/{run['run_id']}/resume",
+                headers=dual,
+                json={
+                    "action_id": run["pending_approval"]["action_id"],
+                    "approved": True,
+                    "reason": "mine",
+                },
+            )
+            assert resume.status_code == 403
+            assert "Separation of duties" in resume.json()["detail"]
+    finally:
+        store.close()
+
+
+async def test_cross_tenant_supervisor_sees_nothing_and_gets_404() -> None:
+    app, store = _test_app()
+    try:
+        async with _client(app) as client:
+            run_id, action_id = await _start_pending_run(client)
+
+            listing = await client.get("/v1/agent/approvals/pending", headers=SUPERVISOR_BETA)
+            assert listing.status_code == 200
+            assert listing.json() == []
+
+            read = await client.get(f"/v1/agent/runs/{run_id}", headers=SUPERVISOR_BETA)
+            assert read.status_code == 404
+
+            resume = await client.post(
+                f"/v1/agent/runs/{run_id}/resume",
+                headers=SUPERVISOR_BETA,
+                json={"action_id": action_id, "approved": True, "reason": "cross-tenant"},
+            )
+            assert resume.status_code == 404
+            # Run is still pending for its real tenant.
+            still = await client.get(f"/v1/agent/runs/{run_id}", headers=SUPERVISOR_ALPHA)
+            assert still.json()["status"] == "PENDING_APPROVAL"
+    finally:
+        store.close()
+
+
+async def test_requests_without_valid_token_are_rejected() -> None:
+    app, store = _test_app()
+    forged = mint_token(
+        AppSettings(_env_file=None, auth_jwt_secret="attacker-secret-attacker-secret-xx"),
+        subject="eve",
+        tenant_id="tenant-alpha",
+        roles=["supervisor"],
+    )
+    expired = mint_token(
+        SETTINGS,
+        subject="ravi",
+        tenant_id="tenant-alpha",
+        roles=["field_agent"],
+        ttl_seconds=60,
+        now=1_000_000,
+    )
+    # "alg": "none" token with a valid-looking payload.
+    unsigned = (
+        "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
+        "eyJzdWIiOiJldmUiLCJ0ZW5hbnRfaWQiOiJ0ZW5hbnQtYWxwaGEiLCJyb2xlcyI6WyJzdXBlcnZpc29yIl19."
+    )
+    try:
+        async with _client(app) as client:
+            body = {"query": "damaged parcel refund"}
+            assert (await client.post("/v1/rag/query", json=body)).status_code == 401
+            for token in (forged, expired, unsigned, "not-a-jwt"):
+                resp = await client.post(
+                    "/v1/rag/query", headers={"Authorization": f"Bearer {token}"}, json=body
+                )
+                assert resp.status_code == 401, token
+    finally:
+        store.close()
+
+
+def test_app_refuses_to_start_without_auth_secret() -> None:
+    with pytest.raises(ApiError, match="AUTH_JWT_SECRET"):
+        create_app(settings=AppSettings(_env_file=None, gemini_api_key="k"))

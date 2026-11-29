@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
+from field_ops_bff.auth import AnyPrincipal, FieldAgent, Supervisor
 from field_ops_bff.config import AppSettings
 from field_ops_bff.models import (
     AgentResumeRequest,
@@ -17,6 +18,7 @@ from field_ops_bff.models import (
     AgentRunState,
     ApiError,
     ConflictError,
+    ForbiddenError,
     GroundingError,
     NotFoundError,
     PendingApproval,
@@ -37,6 +39,7 @@ def _to_run_response(state: AgentRunState, *, correlation_id: str) -> AgentRunRe
     return AgentRunResponse(
         run_id=state.run_id,
         tenant_id=state.tenant_id,
+        initiated_by=state.initiated_by,
         status=state.status,
         step_count=state.step_count,
         pending_approval=state.pending_approval,
@@ -55,6 +58,7 @@ def create_app(
 ) -> FastAPI:
     """Create a configured FastAPI Mobile-to-AI BFF application."""
     cfg = settings or AppSettings()
+    cfg.require_auth_secret()  # fail closed at startup, not on the first request
     bff_store = store or SqliteBffStore(db_path=cfg.sqlite_db_path, rrf_k=cfg.rrf_k)
     owns_store = store is None
     transport = ResilientHttpTransport(
@@ -81,6 +85,7 @@ def create_app(
         description="Capstone Mobile-to-AI Gateway BFF for Hybrid RAG, Summarization, and HITL.",
         lifespan=lifespan,
     )
+    app.state.settings = cfg
     app.state.store = bff_store
     app.state.agent_service = agent_svc
 
@@ -106,6 +111,10 @@ def create_app(
     async def not_found_handler(_: Request, exc: NotFoundError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
+    @app.exception_handler(ForbiddenError)
+    async def forbidden_handler(_: Request, exc: ForbiddenError) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"detail": str(exc)})
+
     @app.exception_handler(ConflictError)
     async def conflict_handler(_: Request, exc: ConflictError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
@@ -126,22 +135,38 @@ def create_app(
             "embedding_provider": cfg.embedding_provider,
         }
 
+    # Authorization matrix (ADR-0005):
+    #   field_agent -> summarize, rag query, start run
+    #   any role    -> read a run in own tenant
+    #   supervisor  -> list pending approvals, approve/reject (never their own run)
+    # Tenant is always principal.tenant_id; request bodies cannot carry it.
+
     @app.post("/v1/summarize", response_model=SummarizeResponse)
-    async def summarize(req: SummarizeRequest, request: Request) -> SummarizeResponse:
-        return await summarize_svc.summarize(req, correlation_id=request.state.correlation_id)
+    async def summarize(
+        req: SummarizeRequest, request: Request, principal: FieldAgent
+    ) -> SummarizeResponse:
+        return await summarize_svc.summarize(
+            req, principal=principal, correlation_id=request.state.correlation_id
+        )
 
     @app.post("/v1/rag/query", response_model=RagQueryResponse)
-    async def rag_query(req: RagQueryRequest, request: Request) -> RagQueryResponse:
-        return await rag_svc.query(req, correlation_id=request.state.correlation_id)
+    async def rag_query(
+        req: RagQueryRequest, request: Request, principal: FieldAgent
+    ) -> RagQueryResponse:
+        return await rag_svc.query(
+            req, principal=principal, correlation_id=request.state.correlation_id
+        )
 
     @app.post("/v1/agent/runs", response_model=AgentRunResponse)
-    async def start_agent_run(req: AgentRunCreateRequest, request: Request) -> AgentRunResponse:
-        state = await agent_svc.start_run(query=req.query, tenant_id=req.tenant_id)
+    async def start_agent_run(
+        req: AgentRunCreateRequest, request: Request, principal: FieldAgent
+    ) -> AgentRunResponse:
+        state = await agent_svc.start_run(query=req.query, principal=principal)
         return _to_run_response(state, correlation_id=request.state.correlation_id)
 
     @app.get("/v1/agent/approvals/pending", response_model=list[PendingApproval])
-    async def list_pending_approvals(tenant_id: str | None = None) -> list[PendingApproval]:
-        runs = bff_store.list_pending_runs(tenant_id=tenant_id)
+    async def list_pending_approvals(principal: Supervisor) -> list[PendingApproval]:
+        runs = bff_store.list_pending_runs(tenant_id=principal.tenant_id)
         return [r.pending_approval for r in runs if r.pending_approval is not None]
 
     @app.post("/v1/agent/runs/{run_id}/resume", response_model=AgentRunResponse)
@@ -149,18 +174,17 @@ def create_app(
         run_id: str,
         req: AgentResumeRequest,
         request: Request,
+        principal: Supervisor,
     ) -> AgentRunResponse:
-        state = await agent_svc.resume_run(run_id=run_id, decision=req)
+        state = await agent_svc.resume_run(run_id=run_id, decision=req, reviewer=principal)
         return _to_run_response(state, correlation_id=request.state.correlation_id)
 
     @app.get("/v1/agent/runs/{run_id}", response_model=AgentRunResponse)
-    async def get_agent_run(run_id: str, request: Request) -> AgentRunResponse:
-        state = bff_store.get_run(run_id)
-        if state is None:
-            raise HTTPException(status_code=404, detail=f"Agent run '{run_id}' not found.")
+    async def get_agent_run(
+        run_id: str, request: Request, principal: AnyPrincipal
+    ) -> AgentRunResponse:
+        state = agent_svc.get_run_for(run_id, principal)
         return _to_run_response(state, correlation_id=request.state.correlation_id)
 
     return app
 
-
-app = create_app()

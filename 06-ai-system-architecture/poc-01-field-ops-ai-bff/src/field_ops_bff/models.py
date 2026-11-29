@@ -43,11 +43,11 @@ class TokenUsage(BaseModel):
 class SummarizeRequest(BaseModel):
     """Mobile fallback summarization payload (consumed by Android CloudFallbackPort)."""
 
-    model_config = ConfigDict(frozen=True)
+    # extra="forbid": a client that still sends ``tenant_id`` gets a 422 instead of a
+    # silently ignored field. Tenant is derived from the bearer token (ADR-0005).
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     note_text: str = Field(min_length=1, max_length=4000)
-    tenant_id: str = Field(default="default", min_length=1)
-    redact_pii: bool = True
 
 
 class SummarizeResponse(BaseModel):
@@ -59,6 +59,7 @@ class SummarizeResponse(BaseModel):
     provider: LlmProviderName
     model: str
     pii_redacted: bool
+    pii_categories: dict[str, int] = Field(default_factory=dict)
     usage: TokenUsage
     correlation_id: str
 
@@ -108,10 +109,9 @@ class GroundedAnswer(BaseModel):
 class RagQueryRequest(BaseModel):
     """Tenant-scoped hybrid RAG query payload."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     query: str = Field(min_length=1, max_length=1000)
-    tenant_id: str = Field(min_length=1)
     top_k: int = Field(default=3, ge=1, le=10)
     mode: RetrievalMode = "hybrid"
 
@@ -223,6 +223,7 @@ class AgentRunState(BaseModel):
 
     run_id: str
     tenant_id: str
+    initiated_by: str = "unknown"
     provider: LlmProviderName
     model: str
     status: RunStatus
@@ -241,21 +242,19 @@ class AgentRunState(BaseModel):
 class AgentRunCreateRequest(BaseModel):
     """Start a bounded HITL operations run."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     query: str = Field(min_length=1, max_length=1000)
-    tenant_id: str = Field(default="default", min_length=1)
 
 
 class AgentResumeRequest(BaseModel):
     """Approve or reject a pending mutating action."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     action_id: str = Field(min_length=1)
     approved: bool
-    reviewer: str = Field(min_length=1)
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class AgentRunResponse(BaseModel):
@@ -265,6 +264,7 @@ class AgentRunResponse(BaseModel):
 
     run_id: str
     tenant_id: str
+    initiated_by: str
     status: RunStatus
     step_count: int
     pending_approval: PendingApproval | None = None
@@ -302,6 +302,10 @@ class BffError(Exception):
 
 class NotFoundError(BffError):
     """Requested resource (e.g. run_id) does not exist."""
+
+
+class ForbiddenError(BffError):
+    """Authenticated caller is not permitted to perform this action."""
 
 
 class ConflictError(BffError):

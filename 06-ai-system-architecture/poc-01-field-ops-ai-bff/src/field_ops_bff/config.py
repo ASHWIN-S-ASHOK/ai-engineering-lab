@@ -70,6 +70,24 @@ class AppSettings(BaseSettings):
     http_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0)
     http_max_retries: int = Field(default=2, ge=0, le=5)
 
+    # --- AuthN/Z (ADR-0005) -------------------------------------------------------------
+    # HS256 shared secret for the offline POC. Production: RS256/ES256 via IdP JWKS.
+    auth_jwt_secret: SecretStr | None = None
+    auth_jwt_algorithm: str = Field(default="HS256", pattern=r"^(HS256|HS384|HS512)$")
+    auth_issuer: str = "field-ops-idp"
+    auth_audience: str = "field-ops-bff"
+    auth_clock_skew_seconds: int = Field(default=30, ge=0, le=300)
+
+    def require_auth_secret(self) -> str:
+        """Return the signing secret or fail closed if it is missing or weak."""
+        secret = self.auth_jwt_secret.get_secret_value() if self.auth_jwt_secret else ""
+        if len(secret) < 32:
+            raise ApiError(
+                "AUTH_JWT_SECRET must be set (>= 32 chars); the BFF refuses to run open.",
+                status_code=503,
+            )
+        return secret
+
     def resolve_llm(
         self,
         provider: LlmProviderName | None = None,

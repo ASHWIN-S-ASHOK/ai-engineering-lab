@@ -240,18 +240,13 @@ class SqliteBffStore:
             return None
         return AgentRunState.model_validate_json(str(row["state_json"]))
 
-    def list_pending_runs(self, *, tenant_id: str | None = None) -> list[AgentRunState]:
-        """List runs awaiting human approval, optionally filtered by ``tenant_id``."""
-        if tenant_id:
-            rows = self._conn.execute(
-                """
-                SELECT state_json FROM agent_runs
-                WHERE status = 'PENDING_APPROVAL' AND tenant_id = ?
-                """,
-                (tenant_id,),
-            ).fetchall()
-        else:
-            rows = self._conn.execute(
-                "SELECT state_json FROM agent_runs WHERE status = 'PENDING_APPROVAL'"
-            ).fetchall()
+    def list_pending_runs(self, *, tenant_id: str) -> list[AgentRunState]:
+        """List runs awaiting approval for exactly one tenant (no unscoped listing)."""
+        rows = self._conn.execute(
+            """
+            SELECT state_json FROM agent_runs
+            WHERE status = 'PENDING_APPROVAL' AND tenant_id = ?
+            """,
+            (tenant_id,),
+        ).fetchall()
         return [AgentRunState.model_validate_json(str(r["state_json"])) for r in rows]

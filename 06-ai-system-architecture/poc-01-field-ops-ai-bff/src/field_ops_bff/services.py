@@ -1,5 +1,6 @@
 """Domain services for Mobile Summarize Fallback, Grounded RAG, and HITL Agents."""
 
+import logging
 import re
 import uuid
 from collections.abc import Callable
@@ -8,6 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from field_ops_bff.auth import Principal
 from field_ops_bff.config import AppSettings
 from field_ops_bff.models import (
     AgentResumeRequest,
@@ -17,6 +19,7 @@ from field_ops_bff.models import (
     AuditEntry,
     Citation,
     ConflictError,
+    ForbiddenError,
     GroundedAnswer,
     GroundingError,
     NotFoundError,
@@ -36,9 +39,11 @@ from field_ops_bff.models import (
     build_strict_schema,
 )
 from field_ops_bff.providers import EMBEDDER_REGISTRY, LLM_REGISTRY
-from field_ops_bff.security import redact_pii
+from field_ops_bff.security import redact
 from field_ops_bff.storage import SqliteBffStore
 from field_ops_bff.transport import ResilientHttpTransport
+
+logger = logging.getLogger(__name__)
 
 _RAG_SYSTEM_PROMPT = (
     "Answer ONLY using the provided context chunks. Cite exact chunk_id and verbatim quote. "
@@ -78,10 +83,18 @@ class SummarizeService:
         self._transport = transport
 
     async def summarize(
-        self, req: SummarizeRequest, *, correlation_id: str
+        self, req: SummarizeRequest, *, principal: Principal, correlation_id: str
     ) -> SummarizeResponse:
-        """Redact optional PII, call configured LLM, and return concise summary."""
-        note, was_redacted = redact_pii(req.note_text) if req.redact_pii else (req.note_text, False)
+        """Redact PII (always, server-side policy), call configured LLM, return a summary."""
+        redaction = redact(req.note_text)
+        note = redaction.text
+        if redaction.changed:
+            logger.info(
+                "pii_redacted tenant=%s categories=%s cid=%s",
+                principal.tenant_id,
+                redaction.counts,
+                correlation_id,
+            )
         runtime, api_key = self._settings.resolve_llm(require_credentials=True)
         adapter = LLM_REGISTRY[runtime.provider]  # type: ignore[index]
         prepared = adapter.build_request(
@@ -96,7 +109,8 @@ class SummarizeService:
             summary=text.strip(),
             provider=runtime.provider,  # type: ignore[arg-type]
             model=runtime.model,
-            pii_redacted=was_redacted,
+            pii_redacted=redaction.changed,
+            pii_categories=redaction.counts,
             usage=usage,
             correlation_id=correlation_id,
         )
@@ -115,20 +129,24 @@ class GroundedRagService:
         self._store = store
         self._transport = transport
 
-    async def query(self, req: RagQueryRequest, *, correlation_id: str) -> RagQueryResponse:
-        """Embed query, retrieve tenant-scoped chunks, generate grounded JSON, and verify."""
+    async def query(
+        self, req: RagQueryRequest, *, principal: Principal, correlation_id: str
+    ) -> RagQueryResponse:
+        """Embed query, retrieve chunks for the caller's tenant only, generate, verify."""
+        tenant_id = principal.tenant_id
+        query_text = redact(req.query).text
         emb_rt, emb_key = self._settings.resolve_embedder(require_credentials=True)
         embedder = EMBEDDER_REGISTRY[emb_rt.provider]  # type: ignore[index]
         q_vecs = await embedder.embed_batch(
-            [req.query],
+            [query_text],
             task="query",
             runtime=emb_rt,
             api_key=emb_key,
             transport=self._transport,
         )
         hits = self._store.search_chunks(
-            tenant_id=req.tenant_id,
-            query_text=req.query,
+            tenant_id=tenant_id,
+            query_text=query_text,
             query_vector=q_vecs[0],
             top_k=req.top_k,
             mode=req.mode,
@@ -139,7 +157,7 @@ class GroundedRagService:
         ctx = "\n\n".join(f"[{h.chunk.chunk_id}] {h.chunk.text}" for h in hits)
         prepared = llm.build_request(
             system_prompt=_RAG_SYSTEM_PROMPT,
-            turns=[UserTurn(text=f"Context:\n{ctx}\n\nQuestion: {req.query}")],
+            turns=[UserTurn(text=f"Context:\n{ctx}\n\nQuestion: {query_text}")],
             runtime=llm_rt,
             api_key=llm_key,
             json_schema=build_strict_schema(GroundedAnswer),
@@ -161,7 +179,7 @@ class GroundedRagService:
 
         return RagQueryResponse(
             query=req.query,
-            tenant_id=req.tenant_id,
+            tenant_id=tenant_id,
             retrieval_mode=req.mode,
             answer=parsed.answer,
             abstained=parsed.abstained,
@@ -281,30 +299,50 @@ class HitlAgentService:
             ),
         }
 
-    async def start_run(self, *, query: str, tenant_id: str) -> AgentRunState:
-        """Start an operations run and persist state to SQLite."""
+    async def start_run(self, *, query: str, principal: Principal) -> AgentRunState:
+        """Start an operations run scoped to the caller's tenant and persist it."""
         runtime, _ = self._settings.resolve_llm(require_credentials=True)
+        tenant_id = principal.tenant_id
         state = AgentRunState(
-            run_id=f"run-{uuid.uuid4().hex[:8]}",
+            run_id=f"run-{uuid.uuid4().hex[:12]}",
             tenant_id=tenant_id,
+            initiated_by=principal.subject,
             provider=runtime.provider,  # type: ignore[arg-type]
             model=runtime.model,
             status="RUNNING",
             step_count=0,
             max_steps=self._settings.agent_max_steps,
             system_prompt=_AGENT_SYSTEM_PROMPT,
-            turns=[UserTurn(text=query)],
-            audit_log=[AuditEntry(step=1, event="run_started", detail={"tenant_id": tenant_id})],
+            turns=[UserTurn(text=redact(query).text)],
+            audit_log=[
+                AuditEntry(
+                    step=1,
+                    event="run_started",
+                    detail={"tenant_id": tenant_id, "initiated_by": principal.subject},
+                )
+            ],
         )
         final_state = await self._advance(state)
         self._store.save_run(final_state)
         return final_state
 
-    async def resume_run(self, *, run_id: str, decision: AgentResumeRequest) -> AgentRunState:
-        """Resume a persisted PENDING_APPROVAL run after supervisor decision."""
+    def get_run_for(self, run_id: str, principal: Principal) -> AgentRunState:
+        """Load a run only if it belongs to the caller's tenant.
+
+        Cross-tenant lookups return 404, not 403, so run IDs cannot be enumerated.
+        """
         state = self._store.get_run(run_id)
-        if state is None:
+        if state is None or state.tenant_id != principal.tenant_id:
             raise NotFoundError(f"Agent run '{run_id}' not found.")
+        return state
+
+    async def resume_run(
+        self, *, run_id: str, decision: AgentResumeRequest, reviewer: Principal
+    ) -> AgentRunState:
+        """Resume a PENDING_APPROVAL run after an authorized supervisor decision."""
+        state = self.get_run_for(run_id, reviewer)
+        if state.initiated_by == reviewer.subject:
+            raise ForbiddenError("Separation of duties: you cannot approve a run you started.")
         if state.status != "PENDING_APPROVAL" or state.pending_approval is None:
             raise ConflictError(f"Agent run '{run_id}' is not awaiting approval.")
         if decision.action_id != state.pending_approval.action_id:
@@ -324,7 +362,7 @@ class HitlAgentService:
                 name=call.name,
                 output={
                     "rejected": True,
-                    "reviewer": decision.reviewer,
+                    "reviewer": reviewer.subject,
                     "reason": decision.reason,
                 },
                 is_error=True,
@@ -337,7 +375,8 @@ class HitlAgentService:
                 event=event_name,
                 detail={
                     "action_id": decision.action_id,
-                    "reviewer": decision.reviewer,
+                    "reviewer": reviewer.subject,
+                    "reviewer_roles": sorted(reviewer.roles),
                     "reason": decision.reason,
                 },
             )
