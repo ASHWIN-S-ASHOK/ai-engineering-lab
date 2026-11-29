@@ -78,7 +78,7 @@ Folders are created progressively as experiments begin (no empty placeholder dir
 
 - [**Results**](./RESULTS.md): measured retrieval quality, PII redaction accuracy, BFF latency before/after, and the live runs still pending.
 - [Complete Engineering Guide (Beginner-to-Architect)](./docs/complete-engineering-guide.md) — Plain-English AI primer, module-by-module code snippets, data flows, RAG data ingestion, and where to customize everything.
-- [6-Month Learning & Implementation Roadmap](./ROADMAP.md) — Phased plan, milestones, and review checkpoints.
+- [Learning & Validation Roadmap](./ROADMAP.md) — Per-lab validation status, next steps, and the phased learning plan.
 - [Cross-Track Learning Notes](./docs/learning-notes.md) — Synthesized engineering takeaways from Android/Kotlin to Python/AI systems.
 - [Engineering & Project Conventions](./docs/conventions.md) — Python style, project layout, testing, security, and Git standards.
 - [Experiment / Project README Template](./docs/templates/project-readme-template.md) — Standard 12-point structure used for every lab entry.
@@ -117,18 +117,9 @@ Folders are created progressively as experiments begin (no empty placeholder dir
 
 ---
 
-## Current Learning Roadmap
+## Learning & Validation Status
 
-The portfolio follows a structured **6-month (~24-week)** progression at a sustainable pace:
-
-1. **Month 1:** Python for AI Engineering & Direct LLM API Mechanics
-2. **Month 2:** Embeddings, Vector Search & Grounded RAG with Evaluations
-3. **Month 3:** Tool Calling, Bounded AI Agents & Safety Controls
-4. **Month 4:** On-Device Android AI & Hybrid Edge–Cloud Routing
-5. **Month 5:** AI System Architecture, Security, Observability & Cost Modeling
-6. **Month 6:** End-to-End Mobile + AI Capstone POC & Portfolio Architecture Review
-
-Full details, deliverables, and checkpoints are tracked in [ROADMAP.md](./ROADMAP.md).
+Each lab moves through *scaffolded → hardened & tested → live-validated → understood*. Current status and the next four weeks of work are in the [ROADMAP status table](./ROADMAP.md#status-read-this-first). Measured numbers are in [RESULTS.md](./RESULTS.md).
 
 ---
 
@@ -138,7 +129,7 @@ Full details, deliverables, and checkpoints are tracked in [ROADMAP.md](./ROADMA
 
 - **Python:** `3.13+`
 - **Package & Environment Manager:** [`uv`](https://docs.astral.sh/uv/) (recommended) or standard `venv` + `pip`
-- **Android Track (Month 4+):** Android Studio (current stable release) and Kotlin SDK
+- **Android:** Android Studio (current stable release) and Kotlin SDK
 
 ### General Workflow
 
