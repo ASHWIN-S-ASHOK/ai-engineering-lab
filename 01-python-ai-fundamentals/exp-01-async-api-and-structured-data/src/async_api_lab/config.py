@@ -1,5 +1,15 @@
 """Typed environment configuration supporting switchable LLM providers."""
 
+from labkit.models import (
+    ANTHROPIC_BASE_URL,
+    ANTHROPIC_MODEL,
+    GEMINI_BASE_URL,
+    GEMINI_MODEL,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+    OPENAI_BASE_URL,
+    OPENAI_MODEL,
+)
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -26,19 +36,19 @@ class AppSettings(BaseSettings):
     llm_provider: ProviderName = "gemini"
 
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    gemini_model: str = GEMINI_MODEL
+    gemini_base_url: str = GEMINI_BASE_URL
 
     openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-4o-mini"
-    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str = OPENAI_MODEL
+    openai_base_url: str = OPENAI_BASE_URL
 
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-3-5-haiku-latest"
-    anthropic_base_url: str = "https://api.anthropic.com/v1"
+    anthropic_model: str = ANTHROPIC_MODEL
+    anthropic_base_url: str = ANTHROPIC_BASE_URL
 
-    ollama_model: str = "llama3.1"
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = OLLAMA_MODEL
+    ollama_base_url: str = OLLAMA_BASE_URL
 
     http_timeout_seconds: float = Field(default=10.0, gt=0.0, le=120.0)
     http_max_retries: int = Field(default=2, ge=0, le=5)

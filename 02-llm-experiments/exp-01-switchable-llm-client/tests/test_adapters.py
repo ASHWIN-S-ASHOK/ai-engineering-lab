@@ -17,7 +17,7 @@ def test_gemini_build_and_parse() -> None:
     adapter = ADAPTER_REGISTRY["gemini"]
     runtime = ProviderRuntimeConfig(
         provider="gemini",
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash",
         base_url="https://generativelanguage.googleapis.com",
         has_api_key=True,
     )
@@ -29,7 +29,7 @@ def test_gemini_build_and_parse() -> None:
     )
     prepared = adapter.build_request(req, runtime, SecretStr("gem-secret"))
 
-    assert prepared.url.endswith("/v1beta/models/gemini-2.5-flash:generateContent")
+    assert prepared.url.endswith("/v1beta/models/gemini-3.5-flash:generateContent")
     assert prepared.headers["x-goog-api-key"] == "gem-secret"
     assert prepared.json_body["systemInstruction"] == {"parts": [{"text": "Be brief."}]}
     assert prepared.json_body["generationConfig"] == {"maxOutputTokens": 100, "temperature": 0.1}
@@ -47,9 +47,9 @@ def test_gemini_build_and_parse() -> None:
                 "candidatesTokenCount": 5,
                 "totalTokenCount": 15,
             },
-            "modelVersion": "gemini-2.5-flash",
+            "modelVersion": "gemini-3.5-flash",
         },
-        requested_model="gemini-2.5-flash",
+        requested_model="gemini-3.5-flash",
         latency_ms=42.5,
         attempts=1,
     )
@@ -62,7 +62,7 @@ def test_openai_responses_build_and_parse() -> None:
     adapter = ADAPTER_REGISTRY["openai"]
     runtime = ProviderRuntimeConfig(
         provider="openai",
-        model="gpt-4o-mini",
+        model="gpt-5.4-mini",
         base_url="https://api.openai.com/v1",
         has_api_key=True,
     )
@@ -76,7 +76,7 @@ def test_openai_responses_build_and_parse() -> None:
 
     parsed = adapter.parse_response(
         {
-            "model": "gpt-4o-mini",
+            "model": "gpt-5.4-mini",
             "status": "incomplete",
             "incomplete_details": {"reason": "max_output_tokens"},
             "output": [
@@ -84,7 +84,7 @@ def test_openai_responses_build_and_parse() -> None:
             ],
             "usage": {"input_tokens": 8, "output_tokens": 64, "total_tokens": 72},
         },
-        requested_model="gpt-4o-mini",
+        requested_model="gpt-5.4-mini",
         latency_ms=55.0,
         attempts=1,
     )
@@ -97,7 +97,7 @@ def test_anthropic_messages_build_and_parse() -> None:
     adapter = ADAPTER_REGISTRY["anthropic"]
     runtime = ProviderRuntimeConfig(
         provider="anthropic",
-        model="claude-3-5-haiku-latest",
+        model="claude-haiku-5-5",
         base_url="https://api.anthropic.com/v1",
         has_api_key=True,
         anthropic_version="2023-06-01",
@@ -112,12 +112,12 @@ def test_anthropic_messages_build_and_parse() -> None:
 
     parsed = adapter.parse_response(
         {
-            "model": "claude-3-5-haiku-latest",
+            "model": "claude-haiku-5-5",
             "stop_reason": "end_turn",
             "content": [{"type": "text", "text": "Hello!"}],
             "usage": {"input_tokens": 9, "output_tokens": 2},
         },
-        requested_model="claude-3-5-haiku-latest",
+        requested_model="claude-haiku-5-5",
         latency_ms=33.0,
         attempts=1,
     )
@@ -160,5 +160,5 @@ def test_ollama_chat_build_and_parse() -> None:
 def test_missing_candidates_raises_non_retryable() -> None:
     with pytest.raises(NonRetryableLLMError, match="candidates"):
         ADAPTER_REGISTRY["gemini"].parse_response(
-            {}, requested_model="gemini-2.5-flash", latency_ms=1.0, attempts=1
+            {}, requested_model="gemini-3.5-flash", latency_ms=1.0, attempts=1
         )

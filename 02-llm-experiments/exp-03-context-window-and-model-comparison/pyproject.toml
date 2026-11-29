@@ -5,6 +5,7 @@ description = "Context window budgeting, preflight token counting, lost-in-the-m
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "labkit",
     "httpx>=0.28.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
@@ -16,6 +17,9 @@ dev = [
     "pytest-asyncio>=0.25.0",
     "ruff>=0.9.0",
 ]
+
+[tool.uv.sources]
+labkit = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

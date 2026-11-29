@@ -1,5 +1,13 @@
 """Typed environment configuration for switchable embedding backends."""
 
+from labkit.models import (
+    GEMINI_BASE_URL,
+    GEMINI_EMBED_MODEL,
+    OLLAMA_BASE_URL,
+    OLLAMA_EMBED_MODEL,
+    OPENAI_BASE_URL,
+    OPENAI_EMBED_MODEL,
+)
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -29,15 +37,15 @@ class AppSettings(BaseSettings):
     embedding_provider: EmbeddingProviderName = "gemini"
 
     gemini_api_key: SecretStr | None = None
-    gemini_embed_model: str = "gemini-embedding-001"
-    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    gemini_embed_model: str = GEMINI_EMBED_MODEL
+    gemini_base_url: str = GEMINI_BASE_URL
 
     openai_api_key: SecretStr | None = None
-    openai_embed_model: str = "text-embedding-3-small"
-    openai_base_url: str = "https://api.openai.com/v1"
+    openai_embed_model: str = OPENAI_EMBED_MODEL
+    openai_base_url: str = OPENAI_BASE_URL
 
-    ollama_embed_model: str = "nomic-embed-text"
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_embed_model: str = OLLAMA_EMBED_MODEL
+    ollama_base_url: str = OLLAMA_BASE_URL
 
     http_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0)
     http_max_retries: int = Field(default=2, ge=0, le=5)

@@ -12,7 +12,7 @@ def test_default_provider_is_gemini() -> None:
     resolved, key = settings.resolve_provider(require_credentials=False)
 
     assert resolved.provider == "gemini"
-    assert resolved.model == "gemini-2.5-flash"
+    assert resolved.model == "gemini-3.5-flash"
     assert resolved.has_api_key is False
     assert key is None
 

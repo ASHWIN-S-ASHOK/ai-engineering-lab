@@ -44,14 +44,14 @@ def _build_offline_mock_transport() -> httpx.MockTransport:
                         "candidatesTokenCount": 11,
                         "totalTokenCount": 29,
                     },
-                    "modelVersion": "gemini-2.5-flash",
+                    "modelVersion": "gemini-3.5-flash",
                 },
             )
         if "/responses" in url:
             return httpx.Response(
                 200,
                 json={
-                    "model": "gpt-4o-mini",
+                    "model": "gpt-5.4-mini",
                     "status": "completed",
                     "output": [
                         {
@@ -74,7 +74,7 @@ def _build_offline_mock_transport() -> httpx.MockTransport:
             return httpx.Response(
                 200,
                 json={
-                    "model": "claude-3-5-haiku-latest",
+                    "model": "claude-haiku-5-5",
                     "stop_reason": "end_turn",
                     "content": [
                         {

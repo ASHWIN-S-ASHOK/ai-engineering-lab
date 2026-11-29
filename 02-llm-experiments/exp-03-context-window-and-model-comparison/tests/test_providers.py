@@ -29,7 +29,7 @@ def test_gemini_and_anthropic_count_tokens_requests() -> None:
     req = ModelRequest(prompt="Hello", system_prompt="System")
     gem_rt = ProviderRuntimeConfig(
         provider="gemini",
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash",
         base_url="https://generativelanguage.googleapis.com",
         has_api_key=True,
     )
@@ -42,7 +42,7 @@ def test_gemini_and_anthropic_count_tokens_requests() -> None:
 
     ant_rt = ProviderRuntimeConfig(
         provider="anthropic",
-        model="claude-3-5-haiku-latest",
+        model="claude-haiku-5-5",
         base_url="https://api.anthropic.com/v1",
         has_api_key=True,
     )

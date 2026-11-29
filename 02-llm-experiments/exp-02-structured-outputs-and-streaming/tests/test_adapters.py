@@ -39,7 +39,7 @@ def test_all_adapters_conform_to_protocol() -> None:
 
 def test_gemini_structured_and_stream_request_shapes() -> None:
     adapter = ADAPTER_REGISTRY["gemini"]
-    rt = _runtime("gemini", "https://generativelanguage.googleapis.com", "gemini-2.5-flash")
+    rt = _runtime("gemini", "https://generativelanguage.googleapis.com", "gemini-3.5-flash")
     spec = schema_from_model(_Contact)
 
     req_struct = GenerationRequest(prompt="Extract", schema_spec=spec, stream=False)
@@ -72,7 +72,7 @@ def test_gemini_structured_and_stream_request_shapes() -> None:
 
 def test_openai_structured_and_stream_shapes() -> None:
     adapter = ADAPTER_REGISTRY["openai"]
-    rt = _runtime("openai", "https://api.openai.com/v1", "gpt-4o-mini")
+    rt = _runtime("openai", "https://api.openai.com/v1", "gpt-5.4-mini")
     req = GenerationRequest(prompt="Extract", schema_spec=schema_from_model(_Contact), stream=True)
     prep = adapter.build_request(req, rt, SecretStr("o-key"))
 
@@ -100,7 +100,7 @@ def test_openai_structured_and_stream_shapes() -> None:
 
 def test_anthropic_structured_and_stream_shapes() -> None:
     adapter = ADAPTER_REGISTRY["anthropic"]
-    rt = _runtime("anthropic", "https://api.anthropic.com/v1", "claude-3-5-haiku-latest")
+    rt = _runtime("anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5")
     req = GenerationRequest(prompt="Extract", schema_spec=schema_from_model(_Contact), stream=True)
     prep = adapter.build_request(req, rt, SecretStr("a-key"))
 

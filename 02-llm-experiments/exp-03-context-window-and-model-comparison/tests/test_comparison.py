@@ -45,7 +45,7 @@ async def test_model_comparison_runner_scores_accuracy_and_cost() -> None:
             return httpx.Response(
                 200,
                 json={
-                    "model": "gpt-4o-mini",
+                    "model": "gpt-5.4-mini",
                     "status": "completed",
                     "output": [
                         {

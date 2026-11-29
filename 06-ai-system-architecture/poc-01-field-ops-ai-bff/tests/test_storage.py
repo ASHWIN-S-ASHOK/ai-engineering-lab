@@ -53,7 +53,7 @@ def test_agent_run_persistence_and_pending_filter() -> None:
             run_id="run-1",
             tenant_id="tenant-alpha",
             provider="gemini",
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash",
             status="PENDING_APPROVAL",
             step_count=1,
             max_steps=5,

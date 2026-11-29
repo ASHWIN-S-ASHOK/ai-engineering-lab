@@ -21,15 +21,17 @@ jobs:
       - name: Set up Python
         run: uv python install 3.13
 
-      - name: Lint and test all Python experiments
+      - name: Sync workspace (single lockfile)
+        run: uv sync --locked --all-packages
+
+      - name: Lint and test labkit + every Python lab
         run: |
           set -euo pipefail
-          for manifest in $(find . -maxdepth 3 -name "pyproject.toml" | sort); do
+          for manifest in packages/labkit/pyproject.toml $(find . -mindepth 3 -maxdepth 3 -path './0*' -name "pyproject.toml" | sort); do
             dir="$(dirname "$manifest")"
             echo "=== Running checks in $dir ==="
             (
               cd "$dir"
-              uv sync --locked
               uv run ruff check .
               uv run pytest -v
             )

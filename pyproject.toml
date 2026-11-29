@@ -1,0 +1,19 @@
+# Virtual uv workspace root: one lockfile, one shared `labkit` package, independent labs.
+# Each lab still runs on its own:  cd <lab> && uv run pytest
+
+[tool.uv.workspace]
+members = [
+    "packages/labkit",
+    "01-python-ai-fundamentals/exp-*",
+    "02-llm-experiments/exp-*",
+    "03-rag-systems/exp-*",
+    "04-ai-agents/exp-*",
+    "06-ai-system-architecture/poc-*",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]

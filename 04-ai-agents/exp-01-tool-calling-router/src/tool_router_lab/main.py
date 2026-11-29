@@ -46,7 +46,7 @@ def _build_offline_gemini_transport() -> httpx.MockTransport:
                         "candidatesTokenCount": 14,
                         "totalTokenCount": 94,
                     },
-                    "modelVersion": "gemini-2.5-flash",
+                    "modelVersion": "gemini-3.5-flash",
                 },
             )
 
@@ -81,7 +81,7 @@ def _build_offline_gemini_transport() -> httpx.MockTransport:
                         "candidatesTokenCount": 26,
                         "totalTokenCount": 151,
                     },
-                    "modelVersion": "gemini-2.5-flash",
+                    "modelVersion": "gemini-3.5-flash",
                 },
             )
 
@@ -110,7 +110,7 @@ def _build_offline_gemini_transport() -> httpx.MockTransport:
                     "candidatesTokenCount": 32,
                     "totalTokenCount": 192,
                 },
-                "modelVersion": "gemini-2.5-flash",
+                "modelVersion": "gemini-3.5-flash",
             },
         )
 

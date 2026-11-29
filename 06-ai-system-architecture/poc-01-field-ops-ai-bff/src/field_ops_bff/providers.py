@@ -511,7 +511,7 @@ class GeminiEmbedder:
             for t in texts
         ]
         resps = await asyncio.gather(*(transport.post_json(r) for r in reqs))
-        return [[float(v) for v in payload["embedding"]["values"]] for payload, _ in resps]
+        return [[float(v) for v in payload["embedding"]["values"]] for payload, _, _ in resps]
 
 
 class OpenAIEmbedder:
@@ -537,7 +537,7 @@ class OpenAIEmbedder:
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
             json_body={"model": runtime.model, "input": texts, "encoding_format": "float"},
         )
-        payload, _ = await transport.post_json(prep)
+        payload, _, _ = await transport.post_json(prep)
         ordered = sorted(payload["data"], key=lambda e: int(e.get("index", 0)))
         return [[float(v) for v in e["embedding"]] for e in ordered]
 
@@ -564,7 +564,7 @@ class OllamaEmbedder:
             headers={"Content-Type": "application/json"},
             json_body={"model": runtime.model, "input": texts},
         )
-        payload, _ = await transport.post_json(prep)
+        payload, _, _ = await transport.post_json(prep)
         return [[float(v) for v in vec] for vec in payload["embeddings"]]
 
 

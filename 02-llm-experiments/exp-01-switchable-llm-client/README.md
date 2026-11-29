@@ -129,7 +129,7 @@ exp-01-switchable-llm-client/
 ```json
 {
   "provider": "gemini",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.5-flash",
   "text": "Clean Architecture isolates domain rules from model vendor HTTP details.",
   "finish_reason": "STOP",
   "usage": {

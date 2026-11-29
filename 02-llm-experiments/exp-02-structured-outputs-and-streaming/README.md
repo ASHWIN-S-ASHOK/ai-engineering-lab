@@ -96,7 +96,7 @@ exp-02-structured-outputs-and-streaming/
 ```json
 {
   "provider": "gemini",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.5-flash",
   "data": {
     "summary": "Enforcing JSON Schema at decoding prevents prose wrapping.",
     "risk_level": "medium",

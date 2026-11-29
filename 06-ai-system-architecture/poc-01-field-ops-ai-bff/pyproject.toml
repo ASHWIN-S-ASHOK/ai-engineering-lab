@@ -5,6 +5,7 @@ description = "Capstone FastAPI Mobile-to-AI BFF uniting tenant-scoped hybrid RA
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "labkit",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "numpy>=2.2.0",
@@ -19,6 +20,9 @@ dev = [
     "pytest-asyncio>=0.25.0",
     "ruff>=0.9.0",
 ]
+
+[tool.uv.sources]
+labkit = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

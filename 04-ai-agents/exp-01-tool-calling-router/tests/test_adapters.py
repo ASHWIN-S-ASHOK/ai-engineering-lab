@@ -58,7 +58,7 @@ def test_all_adapters_conform_to_protocol() -> None:
 def test_gemini_multi_turn_tool_serialization_and_parsing() -> None:
     adapter = ADAPTER_REGISTRY["gemini"]
     specs = build_logistics_tool_registry().specs()
-    rt = _runtime("gemini", "https://generativelanguage.googleapis.com", "gemini-2.5-flash")
+    rt = _runtime("gemini", "https://generativelanguage.googleapis.com", "gemini-3.5-flash")
     prep = adapter.build_request(
         system_prompt="Sys",
         turns=_sample_turns(),
@@ -92,7 +92,7 @@ def test_gemini_multi_turn_tool_serialization_and_parsing() -> None:
             ],
             "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5},
         },
-        requested_model="gemini-2.5-flash",
+        requested_model="gemini-3.5-flash",
     )
     assert len(parsed.tool_calls) == 1
     assert parsed.tool_calls[0].arguments == {"tracking_id": "SHP-1042"}
@@ -101,7 +101,7 @@ def test_gemini_multi_turn_tool_serialization_and_parsing() -> None:
 def test_openai_responses_tool_serialization_and_parsing() -> None:
     adapter = ADAPTER_REGISTRY["openai"]
     specs = build_logistics_tool_registry().specs()
-    rt = _runtime("openai", "https://api.openai.com/v1", "gpt-4o-mini")
+    rt = _runtime("openai", "https://api.openai.com/v1", "gpt-5.4-mini")
     prep = adapter.build_request(
         system_prompt="Sys",
         turns=_sample_turns(),
@@ -116,7 +116,7 @@ def test_openai_responses_tool_serialization_and_parsing() -> None:
 
     parsed = adapter.parse_response(
         {
-            "model": "gpt-4o-mini",
+            "model": "gpt-5.4-mini",
             "status": "completed",
             "output": [
                 {
@@ -128,7 +128,7 @@ def test_openai_responses_tool_serialization_and_parsing() -> None:
             ],
             "usage": {"input_tokens": 12, "output_tokens": 8, "total_tokens": 20},
         },
-        requested_model="gpt-4o-mini",
+        requested_model="gpt-5.4-mini",
     )
     assert parsed.tool_calls[0].call_id == "call_99"
     assert parsed.tool_calls[0].arguments["tracking_id"] == "SHP-1042"
@@ -138,7 +138,7 @@ def test_anthropic_and_ollama_tool_serialization_and_parsing() -> None:
     specs = build_logistics_tool_registry().specs()
 
     ant = ADAPTER_REGISTRY["anthropic"]
-    ant_rt = _runtime("anthropic", "https://api.anthropic.com/v1", "claude-3-5-haiku-latest")
+    ant_rt = _runtime("anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5")
     ant_prep = ant.build_request(
         system_prompt="Sys",
         turns=_sample_turns(),
@@ -152,7 +152,7 @@ def test_anthropic_and_ollama_tool_serialization_and_parsing() -> None:
 
     ant_parsed = ant.parse_response(
         {
-            "model": "claude-3-5-haiku-latest",
+            "model": "claude-haiku-5-5",
             "stop_reason": "tool_use",
             "content": [
                 {
@@ -164,7 +164,7 @@ def test_anthropic_and_ollama_tool_serialization_and_parsing() -> None:
             ],
             "usage": {"input_tokens": 14, "output_tokens": 9},
         },
-        requested_model="claude-3-5-haiku-latest",
+        requested_model="claude-haiku-5-5",
     )
     assert ant_parsed.tool_calls[0].call_id == "toolu_1"
 

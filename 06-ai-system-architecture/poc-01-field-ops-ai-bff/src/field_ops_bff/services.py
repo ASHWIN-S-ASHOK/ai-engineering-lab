@@ -90,7 +90,7 @@ class SummarizeService:
             runtime=runtime,
             api_key=api_key,
         )
-        payload, _ = await self._transport.post_json(prepared)
+        payload, _, _ = await self._transport.post_json(prepared)
         text, _, usage = adapter.parse_response(payload)
         return SummarizeResponse(
             summary=text.strip(),
@@ -145,7 +145,7 @@ class GroundedRagService:
             json_schema=build_strict_schema(GroundedAnswer),
             schema_name="GroundedAnswer",
         )
-        payload, _ = await self._transport.post_json(prepared)
+        payload, _, _ = await self._transport.post_json(prepared)
         raw_text, _, usage = llm.parse_response(payload)
 
         try:
@@ -374,7 +374,7 @@ class HitlAgentService:
                 api_key=api_key,
                 tools=specs,
             )
-            payload, _ = await self._transport.post_json(prep)
+            payload, _, _ = await self._transport.post_json(prep)
             text, tool_calls, usage = adapter.parse_response(payload)
 
             total_usage = TokenUsage(

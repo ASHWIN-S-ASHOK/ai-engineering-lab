@@ -1,90 +1,35 @@
-"""Shared resilient async HTTP POST transport."""
+"""BFF binding of the shared ``labkit.http.ResilientHttpTransport``.
 
-import asyncio
+Upstream provider error bodies can contain request echoes, quota details or account IDs.
+The BFF logs the full detail server-side and returns only a generic message to mobile
+clients (OWASP LLM02:2026 Sensitive Information Disclosure).
+"""
+
 import logging
-import time
-from types import TracebackType
-from typing import Any
 
-import httpx
+from labkit.http import ResilientHttpTransport as _SharedTransport
 
-from field_ops_bff.models import ApiError, PreparedHttpRequest
+from field_ops_bff.models import ApiError
 
 logger = logging.getLogger(__name__)
-_RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
 
-class ResilientHttpTransport:
-    """Async HTTP POST client with bounded retries on transient upstream failures."""
+def _upstream_transient(message: str, *, attempts: int, status_code: int | None = None) -> ApiError:
+    logger.warning("upstream transient failure after %d attempt(s): %s", attempts, message)
+    code = 504 if status_code is None else 502
+    return ApiError("Upstream model provider unavailable; retry later.", status_code=code)
 
-    def __init__(
-        self,
-        *,
-        timeout_seconds: float = 30.0,
-        max_retries: int = 2,
-        base_backoff_seconds: float = 0.2,
-        transport: httpx.AsyncBaseTransport | None = None,
-    ) -> None:
-        self._max_retries = max_retries
-        self._base_backoff_seconds = base_backoff_seconds
-        self._client = httpx.AsyncClient(
-            timeout=httpx.Timeout(timeout_seconds),
-            transport=transport,
-        )
 
-    async def __aenter__(self) -> "ResilientHttpTransport":
-        return self
+def _upstream_fatal(message: str, *, attempts: int = 1, status_code: int | None = None) -> ApiError:
+    logger.error("upstream request rejected (status=%s): %s", status_code, message)
+    return ApiError("Upstream model provider rejected the request.", status_code=502)
 
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        await self.aclose()
 
-    async def aclose(self) -> None:
-        """Close underlying httpx connection pool."""
-        await self._client.aclose()
+class ResilientHttpTransport(_SharedTransport):
+    """Bounded-retry transport that maps upstream failures to sanitized ``ApiError``s."""
 
-    async def post_json(self, prepared: PreparedHttpRequest) -> tuple[dict[str, Any], float]:
-        """Send JSON POST and return ``(payload, latency_ms)``."""
-        started = time.perf_counter()
-        total_budget = self._max_retries + 1
+    retryable_error = staticmethod(_upstream_transient)
+    non_retryable_error = staticmethod(_upstream_fatal)
 
-        for attempt in range(1, total_budget + 1):
-            should_retry, payload, error = await self._attempt_post(prepared)
-            if payload is not None:
-                return payload, round((time.perf_counter() - started) * 1000.0, 2)
-            if not should_retry or attempt == total_budget:
-                assert error is not None
-                raise error
-            await asyncio.sleep(self._base_backoff_seconds * (2 ** (attempt - 1)))
-
-        raise AssertionError("Unreachable retry termination")
-
-    async def _attempt_post(
-        self,
-        prepared: PreparedHttpRequest,
-    ) -> tuple[bool, dict[str, Any] | None, ApiError | None]:
-        try:
-            resp = await self._client.post(
-                prepared.url,
-                headers=prepared.headers,
-                json=prepared.json_body,
-            )
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            return True, None, ApiError(f"Upstream transport error: {exc}", status_code=504)
-
-        if resp.status_code in _RETRYABLE_STATUS_CODES:
-            return True, None, ApiError(f"Upstream HTTP {resp.status_code}", status_code=502)
-        if resp.status_code >= 400:
-            return False, None, ApiError(f"Upstream HTTP {resp.status_code}", status_code=502)
-
-        try:
-            data = resp.json()
-        except ValueError as exc:
-            return False, None, ApiError(f"Invalid upstream JSON: {exc}", status_code=502)
-        if not isinstance(data, dict):
-            return False, None, ApiError("Expected JSON object from upstream", status_code=502)
-        return False, data, None
+    def __init__(self, *, base_backoff_seconds: float = 0.2, **kwargs: object) -> None:
+        super().__init__(base_backoff_seconds=base_backoff_seconds, **kwargs)  # type: ignore[arg-type]

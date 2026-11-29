@@ -80,7 +80,7 @@ def _build_offline_transport() -> httpx.MockTransport:
                     "candidatesTokenCount": 31,
                     "totalTokenCount": 73,
                 },
-                "modelVersion": "gemini-2.5-flash",
+                "modelVersion": "gemini-3.5-flash",
             },
         )
 

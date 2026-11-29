@@ -11,7 +11,7 @@ def test_default_provider_is_gemini() -> None:
     runtime, key = settings.resolve_provider(require_credentials=False)
 
     assert runtime.provider == "gemini"
-    assert runtime.model == "gemini-2.5-flash"
+    assert runtime.model == "gemini-3.5-flash"
     assert runtime.has_api_key is False
     assert key is None
 

@@ -1,5 +1,19 @@
 """Typed configuration for the Capstone Field Ops AI BFF."""
 
+from labkit.models import (
+    ANTHROPIC_API_VERSION,
+    ANTHROPIC_BASE_URL,
+    ANTHROPIC_MODEL,
+    GEMINI_BASE_URL,
+    GEMINI_EMBED_MODEL,
+    GEMINI_MODEL,
+    OLLAMA_BASE_URL,
+    OLLAMA_EMBED_MODEL,
+    OLLAMA_MODEL,
+    OPENAI_BASE_URL,
+    OPENAI_EMBED_MODEL,
+    OPENAI_MODEL,
+)
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -31,23 +45,23 @@ class AppSettings(BaseSettings):
     embedding_provider: EmbedProviderName = "gemini"
 
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_embed_model: str = "gemini-embedding-001"
-    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    gemini_model: str = GEMINI_MODEL
+    gemini_embed_model: str = GEMINI_EMBED_MODEL
+    gemini_base_url: str = GEMINI_BASE_URL
 
     openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-4o-mini"
-    openai_embed_model: str = "text-embedding-3-small"
-    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str = OPENAI_MODEL
+    openai_embed_model: str = OPENAI_EMBED_MODEL
+    openai_base_url: str = OPENAI_BASE_URL
 
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-3-5-haiku-latest"
-    anthropic_base_url: str = "https://api.anthropic.com/v1"
-    anthropic_version: str = "2023-06-01"
+    anthropic_model: str = ANTHROPIC_MODEL
+    anthropic_base_url: str = ANTHROPIC_BASE_URL
+    anthropic_version: str = ANTHROPIC_API_VERSION
 
-    ollama_model: str = "llama3.1"
-    ollama_embed_model: str = "nomic-embed-text"
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = OLLAMA_MODEL
+    ollama_embed_model: str = OLLAMA_EMBED_MODEL
+    ollama_base_url: str = OLLAMA_BASE_URL
 
     sqlite_db_path: str = ":memory:"
     rrf_k: int = Field(default=60, ge=1, le=500)
