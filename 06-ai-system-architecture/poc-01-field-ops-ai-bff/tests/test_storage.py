@@ -78,3 +78,34 @@ def test_agent_run_persistence_and_pending_filter() -> None:
         assert len(store.list_pending_runs(tenant_id="tenant-beta")) == 0
     finally:
         store.close()
+
+
+def test_matrix_cache_invalidates_on_write_and_never_crosses_tenants() -> None:
+    store = SqliteBffStore(":memory:", candidate_depth=2)
+    try:
+        store.add_chunks(
+            [ChunkRecord(chunk_id="a1", tenant_id="alpha", doc_id="d1", text="cold chain liners")],
+            [[1.0, 0.0]],
+        )
+        first = store.search_chunks(
+            tenant_id="alpha", query_text="cold", query_vector=[1.0, 0.0], mode="dense"
+        )
+        assert [h.chunk.chunk_id for h in first] == ["a1"]
+
+        # Write after the cache was built: new chunk must be visible immediately.
+        store.add_chunks(
+            [
+                ChunkRecord(chunk_id="a2", tenant_id="alpha", doc_id="d2", text="battery packs"),
+                ChunkRecord(chunk_id="b1", tenant_id="beta", doc_id="d3", text="battery packs"),
+            ],
+            [[0.0, 1.0], [0.0, 1.0]],
+        )
+        hits = store.search_chunks(
+            tenant_id="alpha", query_text="battery", query_vector=[0.0, 1.0], top_k=5
+        )
+        ids = [h.chunk.chunk_id for h in hits]
+        assert ids[0] == "a2"
+        assert "b1" not in ids
+        assert all(h.chunk.tenant_id == "alpha" for h in hits)
+    finally:
+        store.close()

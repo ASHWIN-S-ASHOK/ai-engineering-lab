@@ -1,0 +1,35 @@
+{"text": "Call me on 9876543210 after 6 PM", "labels": {"PHONE": 1}}
+{"text": "Customer mobile +91-98450 12345, gate 3", "labels": {"PHONE": 1}}
+{"text": "Alt number 0 9123456789 not reachable", "labels": {"PHONE": 1}}
+{"text": "WhatsApp 91 8123456789 for pin", "labels": {"PHONE": 1}}
+{"text": "Landline 080 2345 6789 at warehouse", "labels": {"PHONE": 1}}
+{"text": "Pay rider at ramesh.k@okicici", "labels": {"UPI": 1}}
+{"text": "UPI 9988776655@paytm refund pending", "labels": {"UPI": 1}}
+{"text": "send to shop123@ybl or shop123@upi", "labels": {"UPI": 2}}
+{"text": "Mail invoice to accounts@acme.co.in", "labels": {"EMAIL": 1}}
+{"text": "cc priya.n+ops@example.com and ops@x.io", "labels": {"EMAIL": 2}}
+{"text": "PAN BNZPM2501F verified for COD", "labels": {"PAN": 1}}
+{"text": "GST PAN part AAACR5055K on invoice", "labels": {"PAN": 1}}
+{"text": "Aadhaar 4567 8901 2345 photo uploaded", "labels": {"AADHAAR": 1}}
+{"text": "KYC aadhaar 987654321098", "labels": {"AADHAAR": 1}}
+{"text": "Aadhaar 2345-6789-0123 masked copy", "labels": {"AADHAAR": 1}}
+{"text": "Card 4111 1111 1111 1111 declined", "labels": {"CARD": 1}}
+{"text": "Visa 4012888888881881 refund", "labels": {"CARD": 1}}
+{"text": "Amex 3782 822463 10005 on file", "labels": {"CARD": 1}}
+{"text": "US support +1 (415) 555-0199", "labels": {"PHONE": 1}}
+{"text": "Driver phone 98765 43210, UPI driver1@oksbi, PAN ABCPE1234F", "labels": {"PHONE": 1, "UPI": 1, "PAN": 1}}
+{"text": "Shipment SHP-1042 delayed 18 hours at BLR-01", "labels": {}}
+{"text": "Order 4500 units of SKU-4812-X, invoice INV-2026-0042", "labels": {}}
+{"text": "Temperature 23.5C, pallet 12 of 40, ETA 14:30 IST", "labels": {}}
+{"text": "Pincode 560034, Koramangala 5th block", "labels": {}}
+{"text": "AWB 1234567812345678 dispatched", "labels": {"ID": 1}}
+{"text": "Weight 12.5 kg, dims 40x30x20 cm", "labels": {}}
+{"text": "Batch 20261129 produced at plant 7", "labels": {}}
+{"text": "Route BLR-HYD-07 ETA 2026-11-30 09:15", "labels": {}}
+{"text": "Version 1.2.3 of app, build 4567", "labels": {}}
+{"text": "COD Rs 50,000 cap, collected Rs 12,450", "labels": {}}
+{"text": "Vehicle KA-01-AB-1234 at dock B", "labels": {}}
+{"text": "IFSC HDFC0001234 for vendor payout", "labels": {}}
+{"text": "GSTIN 29ABCDE1234F1Z5 on bill", "labels": {}}
+{"text": "Meeting at 10:30, room 4B, ext 2201", "labels": {}}
+{"text": "Tracking 9876 delivered", "labels": {}}

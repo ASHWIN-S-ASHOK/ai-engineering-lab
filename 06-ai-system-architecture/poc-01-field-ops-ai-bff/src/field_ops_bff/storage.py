@@ -33,10 +33,18 @@ def sanitize_fts5_query(query_text: str) -> str | None:
 class SqliteBffStore:
     """Unified SQLite persistence for tenant-scoped RAG and HITL state snapshots."""
 
-    def __init__(self, db_path: str = ":memory:", *, rrf_k: int = 60) -> None:
+    def __init__(
+        self, db_path: str = ":memory:", *, rrf_k: int = 60, candidate_depth: int = 50
+    ) -> None:
         self._rrf_k = rrf_k
+        # Each leg contributes at most this many candidates to fusion (standard RRF practice);
+        # keeps query cost bounded as the corpus grows instead of ranking every chunk.
+        self._depth = candidate_depth
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        # Per-tenant (chunk_ids, unit-normalised matrix). Built lazily on first query and
+        # dropped on writes, so queries do one matmul instead of re-parsing every embedding.
+        self._matrix_cache: dict[str, tuple[list[str], np.ndarray]] = {}
         self._init_schema()
 
     def close(self) -> None:
@@ -86,6 +94,8 @@ class SqliteBffStore:
         if mat.ndim != 2 or mat.shape[0] != len(chunks):
             raise ValueError(f"Expected ({len(chunks)}, D) vectors, got {mat.shape}.")
         normed = l2_normalize(mat)
+        for tenant in {c.tenant_id for c in chunks}:
+            self._matrix_cache.pop(tenant, None)
 
         with self._conn:
             for chunk, vec in zip(chunks, normed, strict=True):
@@ -123,8 +133,8 @@ class SqliteBffStore:
         mode: RetrievalMode = "hybrid",
     ) -> list[SearchHit]:
         """Search chunks strictly within ``tenant_id`` using dense, BM25, or hybrid RRF."""
-        records, dense_ranked = self._dense_rank(tenant_id=tenant_id, query_vector=query_vector)
-        if not records:
+        dense_ranked = self._dense_rank(tenant_id=tenant_id, query_vector=query_vector)
+        if not dense_ranked:
             return []
 
         bm25_ranked = (
@@ -156,6 +166,7 @@ class SqliteBffStore:
                 key=lambda cid: (-scores[cid], dense_pos.get(cid, 10_000)),
             )[:top_k]
 
+        records = self._load_records(tenant_id=tenant_id, chunk_ids=ordered_ids)
         return [
             SearchHit(
                 chunk=records[cid],
@@ -166,43 +177,62 @@ class SqliteBffStore:
             for cid in ordered_ids
         ]
 
+    def _tenant_matrix(self, tenant_id: str) -> tuple[list[str], np.ndarray]:
+        cached = self._matrix_cache.get(tenant_id)
+        if cached is not None:
+            return cached
+        rows = self._conn.execute(
+            "SELECT chunk_id, embedding_json FROM chunks WHERE tenant_id = ? ORDER BY chunk_id",
+            (tenant_id,),
+        ).fetchall()
+        ids = [str(r["chunk_id"]) for r in rows]
+        mat = (
+            np.asarray([json.loads(str(r["embedding_json"])) for r in rows], dtype=np.float64)
+            if rows
+            else np.empty((0, 0))
+        )
+        self._matrix_cache[tenant_id] = (ids, mat)
+        return ids, mat
+
     def _dense_rank(
         self,
         *,
         tenant_id: str,
         query_vector: list[float] | np.ndarray,
-    ) -> tuple[dict[str, ChunkRecord], list[tuple[str, float]]]:
-        rows = self._conn.execute(
-            """
-            SELECT chunk_id, tenant_id, doc_id, title, text, embedding_json
-            FROM chunks
-            WHERE tenant_id = ?
-            """,
-            (tenant_id,),
-        ).fetchall()
-        if not rows:
-            return {}, []
-
-        records: dict[str, ChunkRecord] = {}
-        ids: list[str] = []
-        vectors: list[list[float]] = []
-        for row in rows:
-            cid = str(row["chunk_id"])
-            records[cid] = ChunkRecord(
-                chunk_id=cid,
-                tenant_id=str(row["tenant_id"]),
-                doc_id=str(row["doc_id"]),
-                title=str(row["title"]),
-                text=str(row["text"]),
-            )
-            ids.append(cid)
-            vectors.append(json.loads(str(row["embedding_json"])))
-
-        mat = np.asarray(vectors, dtype=np.float64)
+    ) -> list[tuple[str, float]]:
+        ids, mat = self._tenant_matrix(tenant_id)
+        if not ids:
+            return []
         q_norm = l2_normalize(np.asarray(query_vector, dtype=np.float64))
         scores = mat @ q_norm
-        order = np.argsort(-scores, kind="stable")
-        return records, [(ids[int(i)], float(scores[int(i)])) for i in order]
+        depth = min(self._depth, len(ids))
+        if depth < len(ids):
+            top = np.argpartition(-scores, depth - 1)[:depth]
+        else:
+            top = np.arange(len(ids))
+        order = top[np.argsort(-scores[top], kind="stable")]
+        return [(ids[int(i)], float(scores[int(i)])) for i in order]
+
+    def _load_records(self, *, tenant_id: str, chunk_ids: list[str]) -> dict[str, ChunkRecord]:
+        """Materialise only the final top-k chunks (tenant re-checked in SQL)."""
+        if not chunk_ids:
+            return {}
+        placeholders = ",".join("?" * len(chunk_ids))
+        rows = self._conn.execute(
+            f"SELECT chunk_id, tenant_id, doc_id, title, text FROM chunks "
+            f"WHERE tenant_id = ? AND chunk_id IN ({placeholders})",
+            (tenant_id, *chunk_ids),
+        ).fetchall()
+        return {
+            str(r["chunk_id"]): ChunkRecord(
+                chunk_id=str(r["chunk_id"]),
+                tenant_id=str(r["tenant_id"]),
+                doc_id=str(r["doc_id"]),
+                title=str(r["title"]),
+                text=str(r["text"]),
+            )
+            for r in rows
+        }
 
     def _bm25_rank(self, *, tenant_id: str, query_text: str) -> list[str]:
         fts_query = sanitize_fts5_query(query_text)
@@ -214,8 +244,9 @@ class SqliteBffStore:
             FROM chunks_fts
             WHERE chunks_fts MATCH ? AND tenant_id = ?
             ORDER BY bm25(chunks_fts)
+            LIMIT ?
             """,
-            (fts_query, tenant_id),
+            (fts_query, tenant_id, self._depth),
         ).fetchall()
         return [str(row["chunk_id"]) for row in rows]
 
