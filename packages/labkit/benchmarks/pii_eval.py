@@ -1,7 +1,9 @@
 """Measure labkit.redaction precision/recall per category on a hand-labelled synthetic set.
 
 Counts are compared per case: a predicted category count above the label is a false
-positive, below it a false negative. Run:  uv run --package labkit python packages/labkit/benchmarks/pii_eval.py
+positive, below it a false negative. Run from the repo root:
+
+    uv run --package labkit python packages/labkit/benchmarks/pii_eval.py
 """
 
 import json
@@ -12,7 +14,8 @@ from labkit.redaction import redact
 
 
 def main() -> None:
-    rows = [json.loads(x) for x in (Path(__file__).parent / "pii_cases.jsonl").read_text().splitlines()]
+    cases_file = Path(__file__).parent / "pii_cases.jsonl"
+    rows = [json.loads(x) for x in cases_file.read_text().splitlines()]
     tp, fp, fn = Counter(), Counter(), Counter()
     misses: list[str] = []
     for row in rows:
