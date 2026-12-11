@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.ashwinsashok.fieldops.summarizer.domain.CloudFallbackPort
 import io.github.ashwinsashok.fieldops.summarizer.domain.DownloadEvent
@@ -55,10 +56,11 @@ class MainScreenTest {
       }
     }
 
-    compose.onNodeWithTag(TestTags.SUMMARIZE_BUTTON).performClick()
+    compose.onNodeWithTag(TestTags.SUMMARIZE_BUTTON).performScrollTo().performClick()
     compose.waitUntil(timeoutMillis = 5_000) {
       compose.onAllNodesWithTag(TestTags.RESULT_CARD).fetchSemanticsNodes().isNotEmpty()
     }
+    compose.onNodeWithTag(TestTags.RESULT_CARD).performScrollTo()
     compose.onNodeWithText("Cloud: SHP-1042 delayed 18h.").assertIsDisplayed()
   }
 }

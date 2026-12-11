@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.ashwinsashok.fieldops.summarizer.domain.InferenceRoute
@@ -23,7 +24,9 @@ import org.robolectric.annotation.Config
  * they execute in CI's `testDebugUnitTest` without an emulator.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35])
+// Robolectric defaults to a 320x470dp screen; use a typical phone so layout matches real use.
+// Content is in a verticalScroll, so tests still scroll to nodes before asserting or clicking.
+@Config(sdk = [35], qualifiers = "w411dp-h891dp")
 class MainScreenContentTest {
 
   @get:Rule val compose = createComposeRule()
@@ -55,7 +58,7 @@ class MainScreenContentTest {
         result = SummaryResult("Dock B handoff before 17:00.", InferenceRoute.CLOUD_FALLBACK, 87),
       )
     )
-    compose.onNodeWithTag(TestTags.RESULT_CARD).assertIsDisplayed()
+    compose.onNodeWithTag(TestTags.RESULT_CARD).performScrollTo().assertIsDisplayed()
     compose.onNodeWithText("Route: CLOUD_FALLBACK (87 ms)").assertIsDisplayed()
     compose.onNodeWithText("Dock B handoff before 17:00.").assertIsDisplayed()
   }
@@ -64,14 +67,14 @@ class MainScreenContentTest {
   fun download_button_only_when_model_is_downloadable() {
     var downloads = 0
     render(SummarizerUiState(deviceStatus = OnDeviceStatus.DOWNLOADABLE), onDownload = { downloads++ })
-    compose.onNodeWithTag(TestTags.DOWNLOAD_BUTTON).performClick()
+    compose.onNodeWithTag(TestTags.DOWNLOAD_BUTTON).performScrollTo().performClick()
     assertEquals(1, downloads)
   }
 
   @Test
   fun summarize_button_disabled_while_summarizing() {
     render(SummarizerUiState(isSummarizing = true))
-    compose.onNodeWithTag(TestTags.SUMMARIZE_BUTTON).assertIsNotEnabled()
+    compose.onNodeWithTag(TestTags.SUMMARIZE_BUTTON).performScrollTo().assertIsNotEnabled()
     compose.onNodeWithText("Summarizing...").assertIsDisplayed()
   }
 
@@ -81,7 +84,7 @@ class MainScreenContentTest {
     var clicks = 0
     render(SummarizerUiState(), onNote = { latest = it }, onSummarize = { clicks++ })
     compose.onNodeWithTag(TestTags.NOTE_INPUT).performTextReplacement("SHP-7 late")
-    compose.onNodeWithTag(TestTags.SUMMARIZE_BUTTON).performClick()
+    compose.onNodeWithTag(TestTags.SUMMARIZE_BUTTON).performScrollTo().performClick()
     assertEquals("SHP-7 late", latest)
     assertEquals(1, clicks)
   }
@@ -89,6 +92,6 @@ class MainScreenContentTest {
   @Test
   fun shows_error_message() {
     render(SummarizerUiState(errorMessage = "Please enter a field note to summarize."))
-    compose.onNodeWithText("Please enter a field note to summarize.").assertIsDisplayed()
+    compose.onNodeWithText("Please enter a field note to summarize.").performScrollTo().assertIsDisplayed()
   }
 }
