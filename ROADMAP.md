@@ -28,6 +28,7 @@ mark it as understood.
 | 2 | `03/exp-03` chunking & hybrid comparison | ☐ not started | ☐ | ☐ | ☐ |
 | 3 | `04/exp-01` tool-calling router | ✅ | ✅ | ☐ | ☐ |
 | 3 | `04/exp-02` HITL agent | ✅ | ✅ | ☐ | ☐ |
+| 3 | `04/exp-03` Kotlin agent on Koog | ✅ (11 Dec 2026) | ✅ (14 tests, CI job) | ☐ | ☐ |
 | 4 | `05/exp-01` Android summarizer | ✅ | ✅ (auth, Robolectric UI tests) | ☐ needs AICore device | ☐ |
 | 4 | `05/exp-02` edge vs. cloud decision study | ⚠️ ADR-0004 only | ☐ | ☐ | ☐ |
 | 5 | Reference architecture, threat model, FinOps study | ✅ | ✅ (OWASP 2026 mapping updated to the real controls) | — | ☐ |

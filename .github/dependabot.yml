@@ -12,3 +12,6 @@ updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: monthly }
+  - package-ecosystem: gradle
+    directory: "/04-ai-agents/exp-03-koog-kotlin-agent"
+    schedule: { interval: weekly }

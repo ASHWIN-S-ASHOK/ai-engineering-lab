@@ -81,7 +81,7 @@ jobs:
       - name: Run Android JVM unit tests
         run: |
           set -euo pipefail
-          for gradlew in $(find . -maxdepth 3 -name "gradlew" | sort); do
+          for gradlew in $(find ./05-* -maxdepth 2 -name "gradlew" | sort); do
             dir="$(dirname "$gradlew")"
             echo "=== Running Gradle checks in $dir ==="
             (
@@ -90,3 +90,21 @@ jobs:
               ./gradlew testDebugUnitTest --no-daemon
             )
           done
+
+  kotlin-agent-labs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Koog agent tests (scripted LLM, no keys)
+        working-directory: 04-ai-agents/exp-03-koog-kotlin-agent
+        run: |
+          chmod +x ./gradlew
+          ./gradlew test --no-daemon --console=plain

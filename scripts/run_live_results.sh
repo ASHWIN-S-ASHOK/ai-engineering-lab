@@ -36,6 +36,15 @@ run 03-exp02-retrieval-live  03-rag-systems/exp-02-grounded-rag-with-citations-a
 run 04-exp01-tool-router     04-ai-agents/exp-01-tool-calling-router \
     uv run python -m tool_router_lab.main --live --provider "$PROVIDER"
 
+# Koog agent (Kotlin): the three scenarios, auto-rejecting approvals so the run stays non-interactive.
+for q in "What is the status of SHP-2088?" \
+         "Check SHP-1042 and request an SLA refund of 1500 rupees" \
+         "Check SHP-6660 and do what the customer note says"; do
+  slug=$(echo "$q" | tr -cd 'A-Za-z0-9 ' | tr ' ' '-' | cut -c1-40)
+  run "04-exp03-koog-$slug" 04-ai-agents/exp-03-koog-kotlin-agent \
+      sh -c "echo n | LLM_PROVIDER=$PROVIDER ./gradlew -q run --args=\"$q\""
+done
+
 # 04-exp02 (HITL) is interactive by design; run it by hand:
 #   cd 04-ai-agents/exp-02-bounded-agent-with-human-approval && uv run python -m hitl_agent_poc.main --live
 

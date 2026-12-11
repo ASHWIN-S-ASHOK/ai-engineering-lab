@@ -12,6 +12,7 @@ Synthesized notes connecting enterprise Android architecture experience with AI 
 | `data class` + `kotlinx.serialization` | `pydantic.BaseModel` (`extra="forbid"`) | Enforces strict input/output contracts on untrusted LLM JSON |
 | Coroutines + OkHttp Interceptors | `asyncio` + `httpx.AsyncClient` retries | Non-blocking I/O with explicit timeouts and `429`/`5xx` backoff |
 | `StateFlow` / MVI State | Serializable `AgentRunState` | Enables pause/resume HITL approvals without blocking server threads |
+| Hand-rolled Python agent loop (`04/exp-02`) | Kotlin `AIAgent` on JetBrains Koog (`04/exp-03`) | Same safety design in 371 lines instead of 1,622; the framework replaces plumbing, not the decision about what the model may do |
 
 ---
 

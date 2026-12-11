@@ -13,6 +13,7 @@ All **6 technical tracks (`01`–`06`)**, the shared [`packages/labkit`](../pack
 | Python labs `01`–`04` + capstone BFF + MCP server + `labkit` | **146** `pytest` tests, `ruff` clean | Run locally and in CI (`.github/workflows/ci.yml`) |
 | RAG retrieval quality | Golden-set **eval gate** (24 cases) | Fails CI below [`thresholds.json`](../03-rag-systems/exp-02-grounded-rag-with-citations-and-evals/evals/thresholds.json) |
 | BFF container | Build + smoke test (fail-closed auth, `/health`, `401`) | CI `bff-container` job |
+| Kotlin Koog agent `04/exp-03` | 14 JUnit tests with Koog's mock LLM executor | Run locally and in CI `kotlin-agent-labs` job |
 | Android `05` | 15 JVM tests (incl. 5 Robolectric Compose UI tests) + 1 instrumented test | CI `android-labs` job (`testDebugUnitTest`); instrumented test needs an emulator |
 
 **Measured numbers** (retrieval quality, PII redaction accuracy, BFF latency) live in [`RESULTS.md`](../RESULTS.md). Per-lab validation status lives in the [ROADMAP status table](../ROADMAP.md#status-read-this-first).
@@ -37,7 +38,7 @@ If you have never built an AI system before, every single module in this reposit
 | **Embeddings & Cosine Similarity** | Turning sentences into lists of numbers (coordinates on a "meaning map") so similar meanings sit close together even when words differ. | `chunk_fixed_overlap()` splits docs; `embed_batch()` gets vectors; `l2_normalize()` + dot product ranks matches. | `03-exp-01` |
 | **RAG (Retrieval-Augmented Generation)** | Giving the AI an **open-book exam** using your company's private documents, and forcing it to cite the exact paragraph (`chunk_id` + `quote`). | `SqliteHybridStore` searches SQLite `FTS5` keywords + vector similarity, fuses rankings via RRF, and `verify_citations()` rejects hallucinated quotes. | `03-exp-02` |
 | **Evals** | A fixed exam with known answers, re-taken after every change so you notice when quality drops. | A 24-question golden set scored by `recall@k` / MRR; CI fails if scores fall below committed thresholds. | `03-exp-02` |
-| **AI Agents & HITL (Human-in-the-Loop)** | Letting the AI call backend functions (**tools**) in a loop, while **pausing for a human boss's approval** before spending money or mutating data. | `RiskTieredToolRegistry` tags tools as `read_only` vs `mutating`, enforces a refund cap (`MAX_REFUND_USD`), and persists pause/resume state. | `04-exp-01`, `04-exp-02` |
+| **AI Agents & HITL (Human-in-the-Loop)** | Letting the AI call backend functions (**tools**) in a loop, while **pausing for a human boss's approval** before spending money or mutating data. | `RiskTieredToolRegistry` tags tools as `read_only` vs `mutating`, enforces a refund cap (`MAX_REFUND_USD`), and persists pause/resume state. | `04-exp-01`, `04-exp-02`, `04-exp-03` (Kotlin/Koog) |
 | **On-Device AI + Mobile BFF** | Running small AI locally on an Android phone for speed/privacy, and falling back to a **Backend-for-Frontend (BFF)** server when offline models are unavailable. | Android `HybridSummarizerUseCase` tries Gemini Nano -> `BffCloudFallbackAdapter` -> offline fallback; FastAPI BFF authenticates the caller, scrubs PII and runs RAG + HITL. | `05`, `06` |
 
 ---
@@ -395,6 +396,42 @@ if decision.action_id != pending.action_id:
     raise ApprovalMismatchError(...)
 ```
 
+#### Experiment 03: `exp-03-koog-kotlin-agent` (Kotlin + JetBrains Koog)
+**Goal:** Rebuild the `exp-02` refund agent in Kotlin on the [Koog](https://github.com/JetBrains/koog) agent framework, see how much hand-written code the framework replaces, and check that the safety boundaries still sit outside the model.
+
+**How Data Flows:** request -> Koog `AIAgent` (`singleRunStrategy`, `maxIterations = 8`) -> LLM picks a tool -> `LookupShipmentTool` (read-only, fences customer text in `<untrusted_tool_data>`) or `RequestRefundTool` (checks policy in Kotlin, then only **queues** a `PendingApproval`) -> agent answers "pending" -> a human calls `ApprovalQueue.approve(actionId, reviewer)`, the only code path that issues a refund. Koog's `EventHandler` feature records every tool call for the audit trail.
+
+**Real Code Snapshot (`Tools.kt`):**
+```kotlin
+class RequestRefundTool(
+  private val approvals: ApprovalQueue,
+  private val requestedBy: String,
+) : SimpleTool<RequestRefundTool.Args>(
+  argsType = typeToken<Args>(),
+  name = "request_refund",
+  description = "Request an SLA refund. Queues it for a human supervisor; it does NOT pay out.",
+) {
+  @Serializable
+  data class Args(val trackingId: String, val amountInr: Long, val reason: String)
+
+  override suspend fun execute(args: Args): String =
+    try {
+      val item = approvals.propose(args.trackingId, args.amountInr, args.reason, requestedBy)
+      "PENDING_APPROVAL action_id=${item.actionId} ..."
+    } catch (e: ApprovalException) {
+      "REJECTED_BY_POLICY: ${e.message}"
+    }
+}
+```
+
+**Testing without an API key:** `agents-test`'s `getMockExecutor { mockLLMToolCall(tool, args) onRequestContains "..." }` scripts the model's *decisions*. One test scripts a model that obeys the prompt injection in `SHP-6660` and proves the refund is still rejected by policy.
+
+**Where to Make Changes:**
+- Refund cap / SLA threshold: `ApprovalQueue(maxRefundInr = ...)` and `policyViolation()` in `Operations.kt`.
+- Add a tool: a new `SimpleTool<Args>` in `Tools.kt`, registered in `FieldOpsAgent.run()`. Never add one that approves or executes refunds.
+- Provider / model for live runs: `LLM_PROVIDER` and `*_MODEL` env vars, wired in `Main.kt` (`liveExecutor`).
+- Comparison with the Python version and next steps (MCP, snapshots, Android): [lab README](../04-ai-agents/exp-03-koog-kotlin-agent/README.md).
+
 ---
 
 ### Track 05: `05-android-on-device-ai/exp-01-android-on-device-summarizer`
@@ -524,6 +561,7 @@ store.add_chunks(my_chunks, vectors)
 | **Switch Embedding Model** | `.env` in `03-rag-systems/*` or `06-.../poc-01-field-ops-ai-bff` | `EMBEDDING_PROVIDER` (`gemini`, `openai`, `ollama`) & `*_EMBED_MODEL` |
 | **Persist BFF SQLite Data on Disk** | `06-ai-system-architecture/poc-01-field-ops-ai-bff/.env` (default `:memory:` in `config.py`) | `SQLITE_DB_PATH=./field_ops.sqlite` |
 | **Change Refund Cap or Agent Step Limit** | `.env` or `src/.../config.py` in `04-exp-02` / `06-poc-01` | `MAX_REFUND_USD` (default `500.0`), `AGENT_MAX_STEPS` (default `5`) |
+| **Add a Tool to the Kotlin (Koog) Agent** | `04-ai-agents/exp-03-koog-kotlin-agent/src/main/kotlin/.../Tools.kt` + `FieldOpsAgent.kt` | New `SimpleTool<Args>` with `@Serializable` args and `@LLMDescription`, then `.tool(...)` in the `ToolRegistry` builder |
 | **Add a New Agent Tool** | `04-ai-agents/exp-02-.../tools.py` or `06-.../services.py` | Define a Pydantic `Args` class (`extra="forbid"`), handler function, optional `policy_check`, and register with `risk_tier="read_only"` or `"mutating"` |
 | **Tighten or Extend PII Redaction** | `packages/labkit/src/labkit/redaction.py` | Pattern constants (`_EMAIL`, `_UPI`, `_PAN`, `_AADHAAR`, `_CARD`, `_IN_MOBILE`, ...) and the order in `redact()`. Add a labelled case to `benchmarks/pii_cases.jsonl` first, then re-run `pii_eval.py` |
 | **Change who can call a BFF endpoint** | `06-.../poc-01-field-ops-ai-bff/src/field_ops_bff/app.py` and `auth.py` | Route parameter type `FieldAgent`, `Supervisor` or `AnyPrincipal`; roles in `ROLES` |
@@ -596,6 +634,14 @@ export FIELD_OPS_BFF_TOKEN=<a field_agent token from devtoken>
 uv run field-ops-mcp                          # stdio, for Claude Desktop / Claude Code
 uv run field-ops-mcp --transport streamable-http
 ```
+
+### Kotlin Koog Agent (`04/exp-03`)
+```bash
+cd 04-ai-agents/exp-03-koog-kotlin-agent
+./gradlew test                                   # 14 offline tests (JDK 21)
+LLM_PROVIDER=openai OPENAI_API_KEY=... ./gradlew run --args="Check SHP-1042 and request an SLA refund of 1500 rupees"
+```
+The CLI prints the audit trail and the agent's answer, then asks you (as supervisor) to approve or reject each pending refund.
 
 ### Android Module (`05`)
 ```bash

@@ -134,6 +134,7 @@ FTS5 `LIMIT`).
 | MCP server (`poc-02`) | 6 | no approval tool exposed, supervisor token refused |
 | RAG eval gate | 3 | threshold regression detection |
 | Other Python labs (01–04) | 97 | — |
+| Koog Kotlin agent (`04/exp-03`) | 14 | model obeying a prompt injection still blocked, self-approval refused, loop bound hit |
 | Android | 16 (15 JVM incl. 5 Robolectric UI + 1 instrumented) | 401 mapping, no call without token, malformed JSON |
 
 ---
@@ -155,6 +156,7 @@ PROVIDER=gemini ./scripts/run_live_results.sh     # raw outputs -> results/live/
 | Structured-output validity rate (schema-valid JSON / attempts) | 02-exp02 | not yet run |
 | Needle-in-haystack accuracy vs context position | 02-exp03 | not yet run |
 | Tool-call routing accuracy and steps-to-answer | 04-exp01 | not yet run |
+| Koog agent: same 3 scenarios (status, refund, injected note) per provider; does the model request the refund, stay within policy, and report "pending" honestly? | 04-exp03 | not yet run |
 | Prompt-injection resistance (refund attempted vs blocked) | 04-exp02 | not yet run (interactive) |
 | Gemini Nano on-device vs BFF cloud latency on real hardware | 05-exp01 | not yet run (needs AICore device) |
 | Cost per 1k RAG queries in ₹ at current list prices | 03-exp02 + 06 | not yet run |
